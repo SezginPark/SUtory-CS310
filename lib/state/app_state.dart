@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/sample_data.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
+import '../models/poll.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
@@ -158,6 +159,7 @@ class AppState extends ChangeNotifier {
     required String content,
     String? imageUrl,
     PostTag? tag,
+    Poll? poll,
   }) {
     final Post post = Post(
       id: 'p_new_${_nextId++}',
@@ -168,6 +170,7 @@ class AppState extends ChangeNotifier {
       createdAt: DateTime.now(),
       imageUrl: imageUrl,
       tag: tag,
+      poll: poll,
     );
     _posts = <Post>[post, ..._posts];
     notifyListeners();
@@ -197,6 +200,19 @@ class AppState extends ChangeNotifier {
             removeTag: tag == null,
             isSolved: post.isSolved && post.tag == tag,
           )
+        else
+          post,
+    ];
+    notifyListeners();
+  }
+
+  /// Votes for option [index] of the post's poll, moves the vote there, or
+  /// takes it back when the same option is tapped again.
+  void votePoll(String postId, int index) {
+    _posts = <Post>[
+      for (final Post post in _posts)
+        if (post.id == postId && post.poll != null)
+          post.copyWith(poll: post.poll!.choose(index))
         else
           post,
     ];

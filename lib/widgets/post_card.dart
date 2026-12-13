@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
+import 'poll_view.dart';
 import 'post_image.dart';
 import 'tag_chip.dart';
 import 'vote_control.dart';
@@ -125,6 +126,15 @@ class PostCard extends StatelessWidget {
                       maxLines: expanded ? null : 2,
                       overflow: expanded ? null : TextOverflow.ellipsis,
                     ),
+                    if (post.poll != null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.sm),
+                      PollView(
+                        poll: post.poll!,
+                        onVote: (int option) {
+                          state.votePoll(post.id, option);
+                        },
+                      ),
+                    ],
                     if (post.hasImage) ...<Widget>[
                       const SizedBox(height: AppSpacing.sm),
                       PostImage(url: post.imageUrl!),

@@ -1,3 +1,4 @@
+import 'poll.dart';
 import 'post_tag.dart';
 
 /// A post inside a community.
@@ -14,6 +15,7 @@ class Post {
     this.userVote = 0,
     this.tag,
     this.isSolved = false,
+    this.poll,
   });
 
   final String id;
@@ -39,6 +41,9 @@ class Post {
   /// the lost item is found. Only used when the [tag] can be solved.
   final bool isSolved;
 
+  /// Optional poll shown under the content.
+  final Poll? poll;
+
   /// Number shown between the vote arrows.
   int get score => votes + userVote;
 
@@ -60,6 +65,7 @@ class Post {
     PostTag? tag,
     bool removeTag = false,
     bool? isSolved,
+    Poll? poll,
   }) {
     return Post(
       id: id,
@@ -73,6 +79,7 @@ class Post {
       userVote: userVote ?? this.userVote,
       tag: removeTag ? null : (tag ?? this.tag),
       isSolved: isSolved ?? this.isSolved,
+      poll: poll ?? this.poll,
     );
   }
 }

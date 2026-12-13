@@ -283,6 +283,28 @@ void main() {
     expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
   });
 
+  testWidgets('poll shows results after voting and the vote can be undone', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder option = find.text('Only during finals weeks');
+    await scrollTo(tester, option);
+    expect(find.text('90 votes'), findsOneWidget);
+    expect(find.text('35%'), findsNothing);
+
+    await tapVisible(tester, option);
+    expect(find.text('35%'), findsOneWidget);
+    expect(find.text('46%'), findsOneWidget);
+    expect(find.text('91 votes · You voted'), findsOneWidget);
+
+    // Tapping the same option again takes the vote back.
+    await tapVisible(tester, option);
+    expect(find.text('35%'), findsNothing);
+    expect(find.text('90 votes'), findsOneWidget);
+  });
+
   testWidgets('author can mark a post sold and reopen it', (
     WidgetTester tester,
   ) async {

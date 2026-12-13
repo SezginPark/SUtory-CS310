@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sutory/models/comment.dart';
+import 'package:sutory/models/poll.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/models/post_tag.dart';
 import 'package:sutory/state/app_state.dart';
@@ -15,7 +16,7 @@ void main() {
   group('posts', () {
     test('sample posts are sorted newest first by default', () {
       final List<Post> posts = state.posts();
-      expect(posts, hasLength(8));
+      expect(posts, hasLength(9));
       expect(posts.first.title, 'Anyone selling a used calculator?');
       for (int i = 1; i < posts.length; i++) {
         expect(posts[i - 1].createdAt.isBefore(posts[i].createdAt), isFalse);
@@ -75,7 +76,7 @@ void main() {
       state.deletePost('p_step2');
       expect(state.postById('p_step2'), isNull);
       expect(state.commentCount('p_step2'), 0);
-      expect(state.posts(), hasLength(7));
+      expect(state.posts(), hasLength(8));
     });
   });
 
@@ -138,6 +139,49 @@ void main() {
     });
   });
 
+  group('polls', () {
+    test('results count the user vote and add up to one', () {
+      const Poll poll = Poll(options: <String>['A', 'B'], votes: <int>[3, 1]);
+      expect(poll.totalVotes, 4);
+      expect(poll.shareOf(0), 0.75);
+
+      final Poll voted = poll.choose(1);
+      expect(voted.totalVotes, 5);
+      expect(voted.votesFor(1), 2);
+      expect(voted.shareOf(0) + voted.shareOf(1), closeTo(1, 0.0001));
+    });
+
+    test('a new poll has no votes', () {
+      final Poll poll = Poll.create(<String>[' Yes ', 'No']);
+      expect(poll.options, <String>['Yes', 'No']);
+      expect(poll.totalVotes, 0);
+      expect(poll.shareOf(0), 0);
+    });
+
+    test('voting picks, moves and takes back the vote', () {
+      state.votePoll('p_quiet_hours', 2);
+      expect(state.postById('p_quiet_hours')!.poll!.userChoice, 2);
+
+      state.votePoll('p_quiet_hours', 0);
+      final Poll moved = state.postById('p_quiet_hours')!.poll!;
+      expect(moved.userChoice, 0);
+      expect(moved.totalVotes, 91);
+
+      state.votePoll('p_quiet_hours', 0);
+      expect(state.postById('p_quiet_hours')!.poll!.hasVoted, isFalse);
+    });
+
+    test('a new post can have a poll', () {
+      final Post created = state.addPost(
+        communityId: 'c_events',
+        title: 'Movie night?',
+        content: 'Which day works best for a movie night?',
+        poll: Poll.create(<String>['Friday', 'Saturday']),
+      );
+      expect(created.poll!.options, <String>['Friday', 'Saturday']);
+    });
+  });
+
   group('comments', () {
     test('replies are listed right after their parent comment', () {
       final List<Comment> thread = state.commentsForPost('p_step2');
@@ -179,7 +223,7 @@ void main() {
     });
 
     test('an empty query returns everything', () {
-      expect(state.searchPosts(''), hasLength(8));
+      expect(state.searchPosts(''), hasLength(9));
       expect(state.searchCommunities('  '), hasLength(5));
     });
   });

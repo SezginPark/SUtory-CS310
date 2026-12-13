@@ -1,6 +1,7 @@
 import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/community.dart';
+import '../models/poll.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
 
@@ -201,6 +202,25 @@ class SampleData {
         createdAt: ago(hours: 6),
         votes: 15,
         tag: PostTag.discussion,
+      ),
+      Post(
+        id: 'p_quiet_hours',
+        communityId: 'c_dorms',
+        authorId: 'u_tea_enjoyer',
+        title: 'Should quiet hours start at 23:00 during finals?',
+        content: 'The dorm office asked for feedback. Vote so we can send '
+            'them a clear answer before the finals start.',
+        createdAt: ago(hours: 7),
+        votes: 18,
+        tag: PostTag.discussion,
+        poll: const Poll(
+          options: <String>[
+            'Yes, 23:00 is fine',
+            'No, keep it at 00:00',
+            'Only during finals weeks',
+          ],
+          votes: <int>[42, 17, 31],
+        ),
       ),
       Post(
         id: 'p_umbrella',
