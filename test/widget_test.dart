@@ -26,6 +26,23 @@ Future<void> logIn(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the visible list until [finder] is built and on screen. Lists
+/// build their items lazily, so widgets below the fold cannot be found
+/// before scrolling.
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(ListView).first,
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
 /// Scrolls [finder] into view, taps it and waits for animations.
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -102,6 +119,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     expect(find.text('@night_owl'), findsOneWidget);
+    await scrollTo(tester, find.text('Log out'));
     expect(find.text('Log out'), findsOneWidget);
   });
 
@@ -201,6 +219,7 @@ void main() {
       // Home Feed -> Post Detail -> Report dialog.
       await tester.tap(find.text('Anyone selling a used calculator?'));
       await tester.pumpAndSettle();
+      await scrollTo(tester, find.textContaining('Comments ('));
       expect(find.textContaining('Comments ('), findsOneWidget);
       await tapVisible(tester, find.text('Report').first);
       await tester.tap(find.text('Other'));
