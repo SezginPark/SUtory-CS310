@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
+import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
 import 'package:sutory/widgets/segmented_control.dart';
 
@@ -239,6 +240,8 @@ void main() {
     await tapVisible(tester, find.text('Choose a community'));
     await tester.tap(find.text('su/Dorms').last);
     await tester.pumpAndSettle();
+    await tapVisible(tester, find.widgetWithText(ChoicePill, 'Question'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).at(0),
       'Widget test post',
@@ -253,6 +256,31 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('Widget test post'), findsOneWidget);
+    // The new card shows the chosen tag.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(PostCard, 'Widget test post'),
+        matching: find.widgetWithText(TagChip, 'Question'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('feed can be filtered by tag', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
+
+    await tapVisible(tester, find.widgetWithText(ChoicePill, 'For sale'));
+    expect(find.text('Selling my CS201 textbook'), findsOneWidget);
+    expect(find.text('Anyone selling a used calculator?'), findsNothing);
+
+    await tapVisible(tester, find.widgetWithText(ChoicePill, 'Events'));
+    expect(find.text('Free concert tonight?'), findsOneWidget);
+    expect(find.text('Selling my CS201 textbook'), findsNothing);
+
+    await tapVisible(tester, find.widgetWithText(ChoicePill, 'All'));
+    expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
   });
 
   testWidgets('delete asks for confirmation and removes the card', (

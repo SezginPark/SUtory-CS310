@@ -11,6 +11,7 @@ import '../utils/formatters.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
 import 'post_image.dart';
+import 'tag_chip.dart';
 import 'vote_control.dart';
 
 /// A [Post] shown as a Card: votes on the left, then the meta line, title,
@@ -104,6 +105,18 @@ class PostCard extends StatelessWidget {
                       maxLines: expanded ? null : 2,
                       overflow: expanded ? null : TextOverflow.ellipsis,
                     ),
+                    if (post.tag != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          TagChip(tag: post.tag!),
+                          if (post.showsSolved)
+                            SolvedBadge(label: post.tag!.solvedLabel!),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       post.content,

@@ -25,7 +25,7 @@ class PillTabs extends StatelessWidget {
       runSpacing: AppSpacing.sm,
       children: <Widget>[
         for (int i = 0; i < labels.length; i++)
-          _Pill(
+          ChoicePill(
             label: labels[i],
             isSelected: i == selectedIndex,
             onTap: () => onSelected(i),
@@ -35,8 +35,10 @@ class PillTabs extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
+/// One selectable chip. Used by [PillTabs] and the feed filter bar.
+class ChoicePill extends StatelessWidget {
+  const ChoicePill({
+    super.key,
     required this.label,
     required this.isSelected,
     required this.onTap,

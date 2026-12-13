@@ -4,6 +4,7 @@ import '../app_routes.dart';
 import '../data/sample_data.dart';
 import '../models/community.dart';
 import '../models/post.dart';
+import '../models/post_tag.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
@@ -12,11 +13,12 @@ import '../utils/validators.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/dialogs/confirmation_dialog.dart';
 import '../widgets/labeled_text_field.dart';
+import '../widgets/pill_tabs.dart';
 import '../widgets/post_image.dart';
 import '../widgets/responsive_center.dart';
 
-/// Wireframe 7 - Create / Edit Post. A form with community, title, content
-/// and an optional image. Invalid fields show inline errors; a valid
+/// Wireframe 7 - Create / Edit Post. A form with community, an optional
+/// tag, title, content and an optional image. Invalid fields show inline errors; a valid
 /// submission shows a confirmation dialog.
 ///
 /// New post -> back to the Home Feed. Edited post -> back to Post Detail.
@@ -42,6 +44,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
   AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
 
   String? _communityId;
+  PostTag? _tag;
   String? _imageUrl;
   bool _initialized = false;
 
@@ -59,6 +62,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
         : null;
     if (post != null) {
       _communityId = post.communityId;
+      _tag = post.tag;
       _titleController.text = post.title;
       _contentController.text = post.content;
       _imageUrl = post.imageUrl;
@@ -101,6 +105,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
         title: _titleController.text,
         content: _contentController.text,
         imageUrl: _imageUrl,
+        tag: _tag,
       );
       await showConfirmationDialog(
         context,
@@ -115,6 +120,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
         title: _titleController.text,
         content: _contentController.text,
         imageUrl: _imageUrl,
+        tag: _tag,
       );
       await showConfirmationDialog(
         context,
@@ -150,6 +156,13 @@ class _PostFormScreenState extends State<PostFormScreen> {
                     communities: communities,
                     initialValue: _communityId,
                     onChanged: (String? id) => _communityId = id,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text('Tag', style: context.text.label),
+                  const SizedBox(height: AppSpacing.xs),
+                  _TagPicker(
+                    value: _tag,
+                    onChanged: (PostTag? tag) => setState(() => _tag = tag),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   LabeledTextField(
@@ -247,6 +260,35 @@ class _CommunityField extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Optional tag of the post: "None" or one of the [PostTag]s.
+class _TagPicker extends StatelessWidget {
+  const _TagPicker({required this.value, required this.onChanged});
+
+  final PostTag? value;
+  final ValueChanged<PostTag?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: <Widget>[
+        ChoicePill(
+          label: 'None',
+          isSelected: value == null,
+          onTap: () => onChanged(null),
+        ),
+        for (final PostTag tag in PostTag.values)
+          ChoicePill(
+            label: tag.label,
+            isSelected: value == tag,
+            onTap: () => onChanged(tag),
+          ),
+      ],
     );
   }
 }

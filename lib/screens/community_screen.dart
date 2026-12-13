@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_routes.dart';
 import '../models/community.dart';
 import '../models/post.dart';
+import '../models/post_tag.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
@@ -11,7 +12,7 @@ import '../utils/formatters.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/join_button.dart';
-import '../widgets/pill_dropdown.dart';
+import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
 
@@ -29,6 +30,7 @@ class CommunityScreen extends StatefulWidget {
 
 class _CommunityScreenState extends State<CommunityScreen> {
   PostSort _sort = PostSort.newest;
+  PostTag? _tag;
 
   /// A tap on the bottom bar switches the tab and returns to the main app.
   void _onTabTapped(int index) {
@@ -56,6 +58,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final List<Post> posts = state.posts(
       communityId: community.id,
       sort: _sort,
+      tag: _tag,
     );
 
     return Scaffold(
@@ -63,50 +66,55 @@ class _CommunityScreenState extends State<CommunityScreen> {
       body: SafeArea(
         child: ResponsiveCenter(
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.fabClearance,
+            // No side padding, so the filter bar can scroll edge to edge.
+            padding: const EdgeInsets.only(
+              top: AppSpacing.md,
+              bottom: AppSpacing.fabClearance,
             ),
-            // Item 0 is the header, item 1 the sort button, then the posts.
+            // Item 0 is the header, item 1 the filter bar, then the posts.
             itemCount: posts.isEmpty ? 3 : posts.length + 2,
             separatorBuilder: (BuildContext context, int index) {
               return const SizedBox(height: AppSpacing.md);
             },
             itemBuilder: (BuildContext context, int index) {
               if (index == 0) {
-                return _CommunityHeader(
-                  community: community,
-                  onJoinPressed: () => state.toggleJoin(community.id),
-                );
-              }
-              if (index == 1) {
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: PillDropdown<PostSort>(
-                    label: 'Sort',
-                    value: _sort,
-                    options: <PostSort, String>{
-                      for (final PostSort sort in PostSort.values)
-                        sort: sort.label,
-                    },
-                    onSelected: (PostSort sort) => setState(() => _sort = sort),
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: _CommunityHeader(
+                    community: community,
+                    onJoinPressed: () => state.toggleJoin(community.id),
                   ),
                 );
               }
+              if (index == 1) {
+                return FeedFilterBar(
+                  sort: _sort,
+                  onSortChanged: (PostSort sort) {
+                    setState(() => _sort = sort);
+                  },
+                  tag: _tag,
+                  onTagChanged: (PostTag? tag) => setState(() => _tag = tag),
+                );
+              }
               if (posts.isEmpty) {
-                return const EmptyState(
+                return EmptyState(
                   icon: Icons.forum_outlined,
-                  message: 'No posts here yet. Tap + to write the first one.',
+                  message: _tag == null
+                      ? 'No posts here yet. Tap + to write the first one.'
+                      : 'No posts tagged "${_tag!.label}" here yet.',
                 );
               }
               final Post post = posts[index - 2];
-              return PostCard(
-                key: ValueKey<String>(post.id),
-                post: post,
-                showCommunity: false,
-                onTap: () => AppRoutes.openPost(context, post.id),
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: PostCard(
+                  key: ValueKey<String>(post.id),
+                  post: post,
+                  showCommunity: false,
+                  onTap: () => AppRoutes.openPost(context, post.id),
+                ),
               );
             },
           ),
