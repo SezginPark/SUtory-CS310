@@ -10,6 +10,7 @@ class Comment {
     this.parentId,
     this.votes = 0,
     this.userVote = 0,
+    this.editedAt,
   });
 
   final String id;
@@ -27,20 +28,26 @@ class Comment {
   /// The current user's vote: 1 = upvote, -1 = downvote, 0 = no vote.
   final int userVote;
 
+  /// When the author last edited the comment, or null if it was never edited.
+  final DateTime? editedAt;
+
   int get score => votes + userVote;
 
   bool get isReply => parentId != null;
 
-  Comment copyWith({int? userVote}) {
+  bool get isEdited => editedAt != null;
+
+  Comment copyWith({int? userVote, String? content, DateTime? editedAt}) {
     return Comment(
       id: id,
       postId: postId,
       authorId: authorId,
-      content: content,
+      content: content ?? this.content,
       createdAt: createdAt,
       parentId: parentId,
       votes: votes,
       userVote: userVote ?? this.userVote,
+      editedAt: editedAt ?? this.editedAt,
     );
   }
 }

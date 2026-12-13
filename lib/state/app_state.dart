@@ -311,6 +311,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool isOwnComment(Comment comment) =>
+      comment.authorId == SampleData.currentUserId;
+
+  /// Replaces the text of one of the current user's comments and marks it
+  /// as edited. Empty text and other users' comments are ignored.
+  void editComment(String commentId, String content) {
+    final String text = content.trim();
+    if (text.isEmpty) return;
+    _comments = <Comment>[
+      for (final Comment comment in _comments)
+        if (comment.id == commentId && isOwnComment(comment))
+          comment.copyWith(content: text, editedAt: DateTime.now())
+        else
+          comment,
+    ];
+    notifyListeners();
+  }
+
+  /// Removes one of the current user's comments. Deleting a top-level
+  /// comment also removes the replies under it.
+  void deleteComment(String commentId) {
+    final Comment? target = _comments
+        .where((Comment c) => c.id == commentId)
+        .firstOrNull;
+    if (target == null || !isOwnComment(target)) return;
+    _comments = <Comment>[
+      for (final Comment comment in _comments)
+        if (comment.id != commentId && comment.parentId != commentId) comment,
+    ];
+    notifyListeners();
+  }
+
   void voteComment(String commentId, int direction) {
     _comments = <Comment>[
       for (final Comment comment in _comments)
