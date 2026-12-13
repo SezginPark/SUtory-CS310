@@ -54,6 +54,19 @@ class Validators {
     return null;
   }
 
+  /// One option of a poll. [otherOptions] are the texts of the other
+  /// options, because two options must not be the same.
+  static String? pollOption(String? value, Iterable<String> otherOptions) {
+    final String text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Option cannot be empty';
+    if (text.length > 60) return 'Option must be at most 60 characters';
+    final bool isDuplicate = otherOptions.any(
+      (String other) => other.trim().toLowerCase() == text.toLowerCase(),
+    );
+    if (isDuplicate) return 'Options must be different';
+    return null;
+  }
+
   static String? postContent(String? value) {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Content is required';

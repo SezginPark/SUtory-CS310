@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_routes.dart';
 import '../data/sample_data.dart';
 import '../models/community.dart';
+import '../models/poll.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
 import '../state/app_state.dart';
@@ -14,11 +15,13 @@ import '../widgets/app_buttons.dart';
 import '../widgets/dialogs/confirmation_dialog.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/pill_tabs.dart';
+import '../widgets/poll_view.dart';
 import '../widgets/post_image.dart';
 import '../widgets/responsive_center.dart';
 
 /// Wireframe 7 - Create / Edit Post. A form with community, an optional
-/// tag, title, content and an optional image. Invalid fields show inline errors; a valid
+/// tag, title, content, an optional image and an optional poll. A poll
+/// cannot be changed after posting, so the edit form only shows it. Invalid fields show inline errors; a valid
 /// submission shows a confirmation dialog.
 ///
 /// New post -> back to the Home Feed. Edited post -> back to Post Detail.
@@ -48,6 +51,14 @@ class _PostFormScreenState extends State<PostFormScreen> {
   String? _imageUrl;
   bool _initialized = false;
 
+  /// Text fields of the new poll, or null when the post gets no poll.
+  List<TextEditingController>? _pollOptions;
+
+  /// Poll of the post being edited. Shown read only.
+  Poll? _existingPoll;
+
+  bool get _canAddPoll => _pollOptions == null && _existingPoll == null;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -66,6 +77,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
       _titleController.text = post.title;
       _contentController.text = post.content;
       _imageUrl = post.imageUrl;
+      _existingPoll = post.poll;
     } else {
       _communityId = widget.initialCommunityId;
     }
@@ -75,7 +87,44 @@ class _PostFormScreenState extends State<PostFormScreen> {
   void dispose() {
     _titleController.dispose();
     _contentController.dispose();
+    for (final TextEditingController option in _pollOptions ?? const []) {
+      option.dispose();
+    }
     super.dispose();
+  }
+
+  void _addPoll() {
+    setState(() {
+      _pollOptions = <TextEditingController>[
+        for (int i = 0; i < Poll.minOptions; i++) TextEditingController(),
+      ];
+    });
+  }
+
+  void _addPollOption() {
+    setState(() => _pollOptions!.add(TextEditingController()));
+  }
+
+  void _removePollOption(int index) {
+    final TextEditingController removed = _pollOptions![index];
+    setState(() => _pollOptions!.removeAt(index));
+    _disposeAfterFrame(<TextEditingController>[removed]);
+  }
+
+  void _removePoll() {
+    final List<TextEditingController> removed = _pollOptions!;
+    setState(() => _pollOptions = null);
+    _disposeAfterFrame(removed);
+  }
+
+  /// The text fields still use the controllers until the next frame, so
+  /// they are disposed after it.
+  void _disposeAfterFrame(List<TextEditingController> controllers) {
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      for (final TextEditingController controller in controllers) {
+        controller.dispose();
+      }
+    });
   }
 
   /// Step 2.2 has no image picker yet, so this attaches a sample photo.
@@ -121,6 +170,12 @@ class _PostFormScreenState extends State<PostFormScreen> {
         content: _contentController.text,
         imageUrl: _imageUrl,
         tag: _tag,
+        poll: _pollOptions == null
+            ? null
+            : Poll.create(<String>[
+                for (final TextEditingController option in _pollOptions!)
+                  option.text,
+              ]),
       );
       await showConfirmationDialog(
         context,
@@ -181,12 +236,48 @@ class _PostFormScreenState extends State<PostFormScreen> {
                     validator: Validators.postContent,
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  if (_imageUrl == null)
-                    _AddImageButton(onTap: _attachSampleImage)
-                  else
+                  if (_imageUrl != null) ...<Widget>[
                     _AttachedImage(
                       url: _imageUrl!,
                       onRemove: () => setState(() => _imageUrl = null),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (_existingPoll != null) ...<Widget>[
+                    _PollPreview(poll: _existingPoll!),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (_pollOptions != null) ...<Widget>[
+                    _PollEditor(
+                      controllers: _pollOptions!,
+                      onAddOption: _addPollOption,
+                      onRemoveOption: _removePollOption,
+                      onRemovePoll: _removePoll,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (_imageUrl == null || _canAddPoll)
+                    Row(
+                      children: <Widget>[
+                        if (_imageUrl == null)
+                          Expanded(
+                            child: _AttachButton(
+                              icon: Icons.add_photo_alternate_outlined,
+                              label: 'Add image',
+                              onTap: _attachSampleImage,
+                            ),
+                          ),
+                        if (_imageUrl == null && _canAddPoll)
+                          const SizedBox(width: AppSpacing.sm),
+                        if (_canAddPoll)
+                          Expanded(
+                            child: _AttachButton(
+                              icon: Icons.bar_chart_rounded,
+                              label: 'Add poll',
+                              onTap: _addPoll,
+                            ),
+                          ),
+                      ],
                     ),
                   const SizedBox(height: AppSpacing.xl),
                   PrimaryButton(
@@ -293,10 +384,16 @@ class _TagPicker extends StatelessWidget {
   }
 }
 
-/// The "+ Add image" box shown while the post has no image.
-class _AddImageButton extends StatelessWidget {
-  const _AddImageButton({required this.onTap});
+/// Compact grey button that adds an image or a poll to the post.
+class _AttachButton extends StatelessWidget {
+  const _AttachButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
+  final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -309,31 +406,152 @@ class _AddImageButton extends StatelessWidget {
         borderRadius: radius,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.lg,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 14,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(Icons.add_photo_alternate_outlined, size: 20),
-                  SizedBox(width: AppSpacing.sm),
-                  Flexible(child: Text('Add image', style: context.text.label)),
-                ],
-              ),
-              SizedBox(height: AppSpacing.xs),
-              Text(
-                'Attaches a sample photo for now',
-                style: context.text.meta,
-                textAlign: TextAlign.center,
+              Icon(icon, size: 20, color: context.palette.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  label,
+                  style: context.text.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Text fields for the options of a new poll, 2 to 5 options.
+class _PollEditor extends StatelessWidget {
+  const _PollEditor({
+    required this.controllers,
+    required this.onAddOption,
+    required this.onRemoveOption,
+    required this.onRemovePoll,
+  });
+
+  final List<TextEditingController> controllers;
+  final VoidCallback onAddOption;
+  final ValueChanged<int> onRemoveOption;
+  final VoidCallback onRemovePoll;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool canRemove = controllers.length > Poll.minOptions;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: context.palette.border),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(child: _PollTitle()),
+              TextButton(
+                onPressed: onRemovePoll,
+                child: const Text('Remove poll'),
+              ),
+            ],
+          ),
+          for (int i = 0; i < controllers.length; i++)
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: AppSpacing.sm,
+                right: canRemove ? 0 : AppSpacing.sm,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: TextFormField(
+                      key: ObjectKey(controllers[i]),
+                      controller: controllers[i],
+                      style: context.text.body,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(hintText: 'Option ${i + 1}'),
+                      validator: (String? value) {
+                        return Validators.pollOption(value, <String>[
+                          for (int j = 0; j < controllers.length; j++)
+                            if (j != i) controllers[j].text,
+                        ]);
+                      },
+                    ),
+                  ),
+                  if (canRemove)
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      tooltip: 'Remove option',
+                      color: context.palette.textSecondary,
+                      onPressed: () => onRemoveOption(i),
+                    ),
+                ],
+              ),
+            ),
+          if (controllers.length < Poll.maxOptions)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onAddOption,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add option'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The poll of a post being edited, shown read only.
+class _PollPreview extends StatelessWidget {
+  const _PollPreview({required this.poll});
+
+  final Poll poll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _PollTitle(),
+        const SizedBox(height: AppSpacing.sm),
+        PollView(poll: poll),
+        const SizedBox(height: AppSpacing.xs),
+        Text("Polls can't be changed after posting.", style: context.text.meta),
+      ],
+    );
+  }
+}
+
+/// Small "Poll" heading with a chart icon.
+class _PollTitle extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Icon(Icons.bar_chart_rounded, size: 18, color: context.palette.accent),
+        const SizedBox(width: 6),
+        Text('Poll', style: context.text.sectionTitle),
+      ],
     );
   }
 }

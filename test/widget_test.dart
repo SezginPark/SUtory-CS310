@@ -266,6 +266,51 @@ void main() {
     );
   });
 
+  testWidgets('create post with a poll checks the options', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    await tapVisible(tester, find.text('Choose a community'));
+    await tester.tap(find.text('su/Events').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Movie night this week?',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Pick the day that works best for you.',
+    );
+
+    await tapVisible(tester, find.text('Add poll'));
+    expect(find.text('Option 1'), findsOneWidget);
+    expect(find.text('Option 2'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Post'));
+    expect(find.text('Option cannot be empty'), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextFormField).at(2), 'Friday');
+    await tester.enterText(find.byType(TextFormField).at(3), 'friday');
+    await tester.pumpAndSettle();
+    expect(find.text('Options must be different'), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextFormField).at(3), 'Saturday');
+    await tapVisible(tester, find.text('Add option'));
+    await tester.enterText(find.byType(TextFormField).at(4), 'Sunday');
+    await tapVisible(tester, find.text('Post'));
+    expect(find.text('Post published'), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Movie night this week?'), findsOneWidget);
+    expect(find.text('Saturday'), findsOneWidget);
+    expect(find.text('0 votes'), findsOneWidget);
+  });
+
   testWidgets('feed can be filtered by tag', (WidgetTester tester) async {
     await pumpApp(tester);
     await logIn(tester);
@@ -416,6 +461,8 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Post'));
       await tapVisible(tester, find.text('Add image'));
+      await tapVisible(tester, find.text('Add poll'));
+      await tapVisible(tester, find.text('Add option'));
       await tester.pageBack();
       await tester.pumpAndSettle();
 

@@ -229,6 +229,22 @@ void main() {
   });
 
   group('validators', () {
+    test('poll options must be filled and different', () {
+      expect(Validators.pollOption('Friday', <String>['Saturday']), isNull);
+      expect(
+        Validators.pollOption('  ', <String>[]),
+        'Option cannot be empty',
+      );
+      expect(
+        Validators.pollOption('Friday ', <String>['friday']),
+        'Options must be different',
+      );
+      expect(
+        Validators.pollOption('x' * 61, <String>[]),
+        'Option must be at most 60 characters',
+      );
+    });
+
     test('university email must end with @sabanciuniv.edu', () {
       expect(Validators.universityEmail('ali@sabanciuniv.edu'), isNull);
       expect(Validators.universityEmail(' Ali@SabanciUniv.edu '), isNull);
