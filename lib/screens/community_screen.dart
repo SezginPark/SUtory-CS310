@@ -120,7 +120,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
         },
         child: const Icon(Icons.add),
       ),
-      bottomNavigationBar: AppBottomNav(currentIndex: 1, onTap: _onTabTapped),
+      bottomNavigationBar: AppBottomNav(
+        currentIndex: AppBottomNav.communitiesTab,
+        onTap: _onTabTapped,
+      ),
     );
   }
 }

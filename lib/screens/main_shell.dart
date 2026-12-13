@@ -3,60 +3,136 @@ import 'package:flutter/material.dart';
 import '../app_routes.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
+import '../theme/app_spacing.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/app_search_field.dart';
 import 'communities_screen.dart';
 import 'home_feed_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
 
-/// The main app after login: app bar, the four tabs and the bottom
-/// navigation bar. The selected tab lives in [AppState], so other screens
-/// can switch tabs too.
-class MainShell extends StatelessWidget {
+/// The main app after login: the app bar with the logo and the search
+/// box, the three tabs and the bottom navigation bar.
+///
+/// Tapping the search box switches to search mode: the logo turns into a
+/// back arrow and the results replace the current tab, without leaving
+/// it. The back arrow, the system back button or a tab closes the search.
+/// The selected tab lives in [AppState], so other screens can switch tabs.
+class MainShell extends StatefulWidget {
   const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  bool _isSearching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(() {
+      if (_searchFocus.hasFocus && !_isSearching) {
+        setState(() => _isSearching = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setState(() => _isSearching = false);
+  }
+
+  void _onTabTapped(int index) {
+    if (_isSearching) _closeSearch();
+    AppStateScope.read(context).selectTab(index);
+  }
 
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
     final int index = state.tabIndex;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(AppBottomNav.titles[index]),
-        automaticallyImplyLeading: false,
-        actions: <Widget>[
-          if (index == 3)
-            IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'Settings',
-              onPressed: () => AppRoutes.openSettings(context),
+    return PopScope(
+      // While searching, the back button only closes the search.
+      canPop: !_isSearching,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) _closeSearch();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          titleSpacing: _isSearching ? 0 : AppSpacing.lg,
+          leading: _isSearching
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  tooltip: 'Close search',
+                  onPressed: _closeSearch,
+                )
+              : null,
+          title: Padding(
+            padding: EdgeInsets.only(right: _isSearching ? AppSpacing.lg : 0),
+            child: Row(
+              children: <Widget>[
+                if (!_isSearching) ...<Widget>[
+                  const AppLogo(size: 32),
+                  const SizedBox(width: AppSpacing.md),
+                ],
+                Expanded(
+                  child: AppSearchField(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    onChanged: (String value) => setState(() {}),
+                  ),
+                ),
+              ],
             ),
-        ],
-      ),
-      // IndexedStack keeps every tab alive, so scroll position and the
-      // search text are not lost when switching tabs.
-      body: SafeArea(
-        child: IndexedStack(
-          index: index,
-          children: const <Widget>[
-            HomeFeedScreen(),
-            CommunitiesScreen(),
-            SearchScreen(),
-            ProfileScreen(),
+          ),
+          actions: <Widget>[
+            if (!_isSearching && index == AppBottomNav.profileTab)
+              IconButton(
+                icon: const Icon(Icons.settings_outlined),
+                tooltip: 'Settings',
+                onPressed: () => AppRoutes.openSettings(context),
+              ),
           ],
         ),
-      ),
-      floatingActionButton: index == 0
-          ? FloatingActionButton(
-              heroTag: 'home-new-post',
-              tooltip: 'New post',
-              onPressed: () => AppRoutes.openPostForm(context),
-              child: const Icon(Icons.add),
-            )
-          : null,
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: index,
-        onTap: state.selectTab,
+        // IndexedStack keeps every tab alive, so scroll positions are not
+        // lost when switching tabs or opening the search.
+        body: SafeArea(
+          child: IndexedStack(
+            index: _isSearching ? 3 : index,
+            children: <Widget>[
+              const HomeFeedScreen(),
+              const CommunitiesScreen(),
+              const ProfileScreen(),
+              SearchScreen(query: _searchController.text),
+            ],
+          ),
+        ),
+        floatingActionButton: index == AppBottomNav.homeTab && !_isSearching
+            ? FloatingActionButton(
+                heroTag: 'home-new-post',
+                tooltip: 'New post',
+                onPressed: () => AppRoutes.openPostForm(context),
+                child: const Icon(Icons.add_rounded),
+              )
+            : null,
+        bottomNavigationBar: AppBottomNav(
+          currentIndex: index,
+          onTap: _onTabTapped,
+        ),
       ),
     );
   }

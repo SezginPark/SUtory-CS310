@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The bottom navigation bar with the four main tabs.
+/// The bottom navigation bar with the three main tabs. Search is not a
+/// tab: it is the search box at the top of the main shell.
 /// Used by the main shell and by the community page.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
@@ -11,12 +12,9 @@ class AppBottomNav extends StatelessWidget {
     required this.onTap,
   });
 
-  static const List<String> titles = <String>[
-    'Home',
-    'Communities',
-    'Search',
-    'Profile',
-  ];
+  static const int homeTab = 0;
+  static const int communitiesTab = 1;
+  static const int profileTab = 2;
 
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -42,11 +40,6 @@ class AppBottomNav extends StatelessWidget {
             icon: Icon(Icons.groups_outlined),
             activeIcon: Icon(Icons.groups),
             label: 'Communities',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search),
-            activeIcon: Icon(Icons.search),
-            label: 'Search',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_outline),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
+import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/post_card.dart';
 
 /// Starts the app on a phone-sized screen.
@@ -26,6 +27,9 @@ Future<void> logIn(WidgetTester tester) async {
   await tester.tap(find.text('Log In'));
   await tester.pumpAndSettle();
 }
+
+/// The search box in the app bar of the main shell.
+final Finder searchField = find.widgetWithText(TextField, 'Search SUtory');
 
 /// Scrolls the visible list until [finder] is built and on screen. Lists
 /// build their items lazily, so widgets below the fold cannot be found
@@ -107,19 +111,19 @@ void main() {
     expect(find.byType(PostCard), findsWidgets);
   });
 
-  testWidgets('bottom navigation switches between the four tabs', (
+  testWidgets('bottom navigation switches between the three tabs', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester);
     await logIn(tester);
+    // Search is no longer a tab, it is always at the top.
+    expect(find.text('Search'), findsNothing);
+    expect(searchField, findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.groups_outlined));
     await tester.pumpAndSettle();
     expect(find.text('su/Courses'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.search));
-    await tester.pumpAndSettle();
-    expect(find.text('Search posts or communities'), findsOneWidget);
+    expect(searchField, findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
@@ -128,6 +132,52 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Log out'), findsOneWidget);
+  });
+
+  testWidgets('search box in the app bar shows results in place', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+
+    // Tapping the box opens the search on top of the current tab.
+    await tester.tap(searchField);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close search'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'cs310');
+    await tester.pumpAndSettle();
+    expect(find.text('Best CS310 resources?'), findsOneWidget);
+    expect(find.text('Selling my CS201 textbook'), findsNothing);
+
+    // The Communities filter hides the posts.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PillTabs),
+        matching: find.text('Communities'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Best CS310 resources?'), findsNothing);
+    expect(find.text('No results for "cs310".'), findsOneWidget);
+
+    // Closing the search goes back to the tab that was open.
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close search'), findsNothing);
+    expect(find.text('su/Courses'), findsOneWidget);
+
+    // The system back button also closes the search first.
+    await tester.tap(searchField);
+    await tester.pumpAndSettle();
+    final NavigatorState navigator = tester.state(find.byType(Navigator));
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close search'), findsNothing);
+    expect(searchField, findsOneWidget);
   });
 
   testWidgets('settings switch between light and dark theme', (
@@ -231,7 +281,13 @@ void main() {
 
     await tester.tap(find.text('Other'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.widgetWithText(FilledButton, 'Report'));
     await tester.pumpAndSettle();
@@ -288,10 +344,12 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // Search.
-      await tester.tap(find.byIcon(Icons.search));
+      // Search from the app bar.
+      await tester.tap(searchField);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'cs310');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close search'));
       await tester.pumpAndSettle();
 
       // Profile -> Comments tab -> Delete dialog.

@@ -49,7 +49,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------- tabs
 
   /// Selected tab of the bottom navigation bar
-  /// (0 Home, 1 Communities, 2 Search, 3 Profile).
+  /// (0 Home, 1 Communities, 2 Profile; see `AppBottomNav`).
   int get tabIndex => _tabIndex;
 
   void selectTab(int index) {

@@ -5,38 +5,34 @@ import '../models/community.dart';
 import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
-import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
 import '../widgets/community_tile.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/pill_dropdown.dart';
+import '../widgets/pill_tabs.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
 
-/// Wireframe 8 - Search. Searches the placeholder posts and communities
-/// while the user types. The Show dropdown filters the results to All,
-/// Posts or Communities. Shown inside the main shell.
+/// Wireframe 8 - Search. Shown in place of the current tab while the
+/// search box in the app bar is active. Results update while the user
+/// types; the pills filter them to All, Posts or Communities.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, required this.query});
+
+  /// Text typed into the app bar search box.
+  final String query;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final TextEditingController _queryController = TextEditingController();
   SearchFilter _filter = SearchFilter.all;
-
-  @override
-  void dispose() {
-    _queryController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
-    final String query = _queryController.text;
+    final String query = widget.query.trim();
 
     final List<Post> posts = _filter == SearchFilter.communities
         ? const <Post>[]
@@ -48,59 +44,46 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return ResponsiveCenter(
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.only(
+          top: AppSpacing.md,
+          bottom: AppSpacing.xl,
+        ),
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: TextField(
-              controller: _queryController,
-              textInputAction: TextInputAction.search,
-              style: context.text.body,
-              onChanged: (String value) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search posts or communities',
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: context.palette.textSecondary,
-                ),
-                suffixIcon: query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _queryController.clear();
-                          setState(() {});
-                        },
-                      ),
-              ),
+            child: PillTabs(
+              labels: <String>[
+                for (final SearchFilter filter in SearchFilter.values)
+                  filter.label,
+              ],
+              selectedIndex: _filter.index,
+              onSelected: (int index) {
+                setState(() => _filter = SearchFilter.values[index]);
+              },
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: PillDropdown<SearchFilter>(
-                label: 'Show',
-                value: _filter,
-                options: <SearchFilter, String>{
-                  for (final SearchFilter filter in SearchFilter.values)
-                    filter: filter.label,
-                },
-                onSelected: (SearchFilter filter) {
-                  setState(() => _filter = filter);
-                },
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           if (nothingFound)
             EmptyState(
-              icon: Icons.search_off,
-              message: 'No results for "${query.trim()}".',
+              icon: Icons.search_off_rounded,
+              message: query.isEmpty
+                  ? 'Nothing to show yet.'
+                  : 'No results for "$query".',
             ),
-          if (posts.isNotEmpty) _SectionLabel('Posts (${posts.length})'),
+          if (communities.isNotEmpty)
+            _SectionHeader(title: 'Communities', count: communities.length),
+          for (final Community community in communities)
+            CommunityTile(
+              key: ValueKey<String>(community.id),
+              community: community,
+              onTap: () => AppRoutes.openCommunity(context, community.id),
+            ),
+          if (posts.isNotEmpty)
+            _SectionHeader(
+              title: query.isEmpty ? 'Latest posts' : 'Posts',
+              count: posts.length,
+            ),
           for (final Post post in posts)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -115,37 +98,35 @@ class _SearchScreenState extends State<SearchScreen> {
                 onTap: () => AppRoutes.openPost(context, post.id),
               ),
             ),
-          if (communities.isNotEmpty)
-            _SectionLabel('Communities (${communities.length})'),
-          for (final Community community in communities) ...<Widget>[
-            CommunityTile(
-              key: ValueKey<String>(community.id),
-              community: community,
-              onTap: () => AppRoutes.openCommunity(context, community.id),
-            ),
-            const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg),
-          ],
         ],
       ),
     );
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
+/// Section title with the number of results next to it.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.count});
 
-  final String text;
+  final String title;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.xs,
+        AppSpacing.md,
         AppSpacing.lg,
         AppSpacing.sm,
       ),
-      child: Text(text, style: context.text.meta),
+      child: Row(
+        children: <Widget>[
+          Text(title, style: context.text.sectionTitle),
+          const SizedBox(width: 6),
+          Text('$count', style: context.text.meta),
+        ],
+      ),
     );
   }
 }
