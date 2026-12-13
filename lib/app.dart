@@ -30,7 +30,11 @@ class _SutoryAppState extends State<SutoryApp> {
       child: MaterialApp(
         title: 'SUtory',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        // Widgets still use the fixed dark colors, so the light theme is
+        // not switched on yet.
+        themeMode: ThemeMode.dark,
         initialRoute: AppRoutes.login,
         routes: AppRoutes.routes,
       ),
