@@ -5,6 +5,7 @@ import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/community.dart';
 import '../models/post.dart';
+import '../models/post_tag.dart';
 
 /// How a list of posts is ordered.
 enum PostSort {
@@ -116,11 +117,17 @@ class AppState extends ChangeNotifier {
   // --------------------------------------------------------------- posts
 
   /// Posts of one community, or of all communities when [communityId] is
-  /// null, ordered by [sort].
-  List<Post> posts({String? communityId, PostSort sort = PostSort.newest}) {
+  /// null, ordered by [sort]. Pass [tag] to keep only posts with that tag.
+  List<Post> posts({
+    String? communityId,
+    PostSort sort = PostSort.newest,
+    PostTag? tag,
+  }) {
     final List<Post> result = <Post>[
       for (final Post post in _posts)
-        if (communityId == null || post.communityId == communityId) post,
+        if ((communityId == null || post.communityId == communityId) &&
+            (tag == null || post.tag == tag))
+          post,
     ];
     _sortPosts(result, sort);
     return result;
@@ -150,6 +157,7 @@ class AppState extends ChangeNotifier {
     required String title,
     required String content,
     String? imageUrl,
+    PostTag? tag,
   }) {
     final Post post = Post(
       id: 'p_new_${_nextId++}',
@@ -159,18 +167,22 @@ class AppState extends ChangeNotifier {
       content: content.trim(),
       createdAt: DateTime.now(),
       imageUrl: imageUrl,
+      tag: tag,
     );
     _posts = <Post>[post, ..._posts];
     notifyListeners();
     return post;
   }
 
+  /// Saves an edited post. A null [imageUrl] or [tag] removes it. Changing
+  /// the tag clears the solved mark, because it belonged to the old tag.
   void updatePost(
     String postId, {
     required String communityId,
     required String title,
     required String content,
     String? imageUrl,
+    PostTag? tag,
   }) {
     _posts = <Post>[
       for (final Post post in _posts)
@@ -181,7 +193,23 @@ class AppState extends ChangeNotifier {
             content: content.trim(),
             imageUrl: imageUrl,
             removeImage: imageUrl == null,
+            tag: tag,
+            removeTag: tag == null,
+            isSolved: post.isSolved && post.tag == tag,
           )
+        else
+          post,
+    ];
+    notifyListeners();
+  }
+
+  /// Marks the user's own post solved (or sold / found), or takes the mark
+  /// back. Does nothing when the post's tag cannot be solved.
+  void toggleSolved(String postId) {
+    _posts = <Post>[
+      for (final Post post in _posts)
+        if (post.id == postId && (post.tag?.canBeSolved ?? false))
+          post.copyWith(isSolved: !post.isSolved)
         else
           post,
     ];

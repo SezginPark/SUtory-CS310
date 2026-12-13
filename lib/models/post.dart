@@ -1,3 +1,5 @@
+import 'post_tag.dart';
+
 /// A post inside a community.
 class Post {
   const Post({
@@ -10,6 +12,8 @@ class Post {
     this.imageUrl,
     this.votes = 0,
     this.userVote = 0,
+    this.tag,
+    this.isSolved = false,
   });
 
   final String id;
@@ -28,13 +32,24 @@ class Post {
   /// The current user's vote: 1 = upvote, -1 = downvote, 0 = no vote.
   final int userVote;
 
+  /// Optional label such as Question or For sale.
+  final PostTag? tag;
+
+  /// Set by the author when the question is answered, the item is sold or
+  /// the lost item is found. Only used when the [tag] can be solved.
+  final bool isSolved;
+
   /// Number shown between the vote arrows.
   int get score => votes + userVote;
 
   bool get hasImage => imageUrl != null && imageUrl!.isNotEmpty;
 
-  /// Returns a copy with some fields replaced. Pass [removeImage] to clear
-  /// the image, because `imageUrl: null` means "keep the current one".
+  /// Whether the post shows its "Solved" / "Sold" / "Found" badge.
+  bool get showsSolved => isSolved && (tag?.canBeSolved ?? false);
+
+  /// Returns a copy with some fields replaced. Pass [removeImage] or
+  /// [removeTag] to clear those fields, because `null` means "keep the
+  /// current one".
   Post copyWith({
     String? communityId,
     String? title,
@@ -42,6 +57,9 @@ class Post {
     String? imageUrl,
     bool removeImage = false,
     int? userVote,
+    PostTag? tag,
+    bool removeTag = false,
+    bool? isSolved,
   }) {
     return Post(
       id: id,
@@ -53,6 +71,8 @@ class Post {
       imageUrl: removeImage ? null : (imageUrl ?? this.imageUrl),
       votes: votes,
       userVote: userVote ?? this.userVote,
+      tag: removeTag ? null : (tag ?? this.tag),
+      isSolved: isSolved ?? this.isSolved,
     );
   }
 }

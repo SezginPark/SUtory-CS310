@@ -2,6 +2,7 @@ import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/community.dart';
 import '../models/post.dart';
+import '../models/post_tag.dart';
 
 /// Placeholder data used in Step 2.2 instead of a backend.
 /// Firebase will replace this in Step 3.
@@ -126,6 +127,7 @@ class SampleData {
             'I can pick it up anywhere on campus.',
         createdAt: ago(hours: 1),
         votes: 12,
+        tag: PostTag.question,
       ),
       Post(
         id: 'p_concert',
@@ -137,6 +139,7 @@ class SampleData {
             'need to register first?',
         createdAt: ago(hours: 1, minutes: 20),
         votes: 12,
+        tag: PostTag.event,
       ),
       Post(
         id: 'p_resources',
@@ -148,6 +151,8 @@ class SampleData {
             'extra practice material.',
         createdAt: ago(hours: 2),
         votes: 12,
+        tag: PostTag.question,
+        isSolved: true,
       ),
       Post(
         id: 'p_step2',
@@ -160,6 +165,7 @@ class SampleData {
         createdAt: ago(hours: 3),
         imageUrl: 'https://picsum.photos/seed/sutory-cs310/800/450',
         votes: 24,
+        tag: PostTag.question,
       ),
       Post(
         id: 'p_textbook',
@@ -171,6 +177,7 @@ class SampleData {
         createdAt: ago(hours: 4),
         imageUrl: 'https://picsum.photos/seed/sutory-books/800/450',
         votes: 9,
+        tag: PostTag.forSale,
       ),
       Post(
         id: 'p_laundry',
@@ -181,6 +188,7 @@ class SampleData {
             'again. Has anyone already reported it to the dorm office?',
         createdAt: ago(hours: 5),
         votes: 7,
+        tag: PostTag.discussion,
       ),
       Post(
         id: 'p_midterm_tips',
@@ -192,6 +200,7 @@ class SampleData {
             'to what shows up in the exam.',
         createdAt: ago(hours: 6),
         votes: 15,
+        tag: PostTag.discussion,
       ),
       Post(
         id: 'p_umbrella',
@@ -202,6 +211,7 @@ class SampleData {
             'FASS G022 yesterday evening. Please message me if you saw it.',
         createdAt: ago(hours: 9),
         votes: 3,
+        tag: PostTag.lostFound,
       ),
     ];
   }

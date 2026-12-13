@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/post.dart';
+import 'package:sutory/models/post_tag.dart';
 import 'package:sutory/state/app_state.dart';
 import 'package:sutory/utils/formatters.dart';
 import 'package:sutory/utils/validators.dart';
@@ -75,6 +76,65 @@ void main() {
       expect(state.postById('p_step2'), isNull);
       expect(state.commentCount('p_step2'), 0);
       expect(state.posts(), hasLength(7));
+    });
+  });
+
+  group('tags', () {
+    test('posts can be filtered by tag', () {
+      final List<Post> forSale = state.posts(tag: PostTag.forSale);
+      expect(forSale, hasLength(1));
+      expect(forSale.single.title, 'Selling my CS201 textbook');
+      expect(state.posts(tag: PostTag.question), hasLength(3));
+      expect(
+        state.posts(communityId: 'c_courses', tag: PostTag.discussion),
+        hasLength(1),
+      );
+    });
+
+    test('a new post keeps its tag', () {
+      final Post created = state.addPost(
+        communityId: 'c_lost_found',
+        title: 'Found a student card',
+        content: 'Found a student card near the library entrance.',
+        tag: PostTag.lostFound,
+      );
+      expect(created.tag, PostTag.lostFound);
+      expect(created.isSolved, isFalse);
+    });
+
+    test('marking solved toggles and only works for solvable tags', () {
+      state.toggleSolved('p_textbook');
+      expect(state.postById('p_textbook')!.showsSolved, isTrue);
+      state.toggleSolved('p_textbook');
+      expect(state.postById('p_textbook')!.isSolved, isFalse);
+
+      // A discussion cannot be solved.
+      state.toggleSolved('p_laundry');
+      expect(state.postById('p_laundry')!.isSolved, isFalse);
+    });
+
+    test('changing the tag clears the solved mark', () {
+      state.toggleSolved('p_textbook');
+      state.updatePost(
+        'p_textbook',
+        communityId: 'c_marketplace',
+        title: 'Selling my CS201 textbook',
+        content: 'Barely used and no highlighting.',
+        tag: PostTag.discussion,
+      );
+      final Post edited = state.postById('p_textbook')!;
+      expect(edited.tag, PostTag.discussion);
+      expect(edited.isSolved, isFalse);
+    });
+
+    test('editing without a tag removes it', () {
+      state.updatePost(
+        'p_laundry',
+        communityId: 'c_dorms',
+        title: 'Dorm laundry broken again',
+        content: 'Two of the three washing machines are broken.',
+      );
+      expect(state.postById('p_laundry')!.tag, isNull);
     });
   });
 
@@ -160,8 +220,10 @@ void main() {
 
     test('relative time', () {
       DateTime ago(Duration d) => now.subtract(d);
-      expect(Formatters.timeAgo(ago(const Duration(minutes: 40)), now: now),
-          '40m');
+      expect(
+        Formatters.timeAgo(ago(const Duration(minutes: 40)), now: now),
+        '40m',
+      );
       expect(Formatters.timeAgo(ago(const Duration(hours: 3)), now: now), '3h');
       expect(Formatters.timeAgo(ago(const Duration(days: 2)), now: now), '2d');
     });
