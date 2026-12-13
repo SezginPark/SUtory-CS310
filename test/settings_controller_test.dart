@@ -30,6 +30,31 @@ void main() {
     expect(reloaded.themeMode, ThemeMode.dark);
   });
 
+  test('snow is on by default only in winter', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    Future<bool> snowOn(DateTime now) async {
+      return (await SettingsController.load(now: now)).snowEnabled;
+    }
+
+    expect(await snowOn(DateTime(2026, 12, 13)), isTrue);
+    expect(await snowOn(DateTime(2027, 2, 1)), isTrue);
+    expect(await snowOn(DateTime(2026, 6, 1)), isFalse);
+  });
+
+  test('turning the snow off is remembered, also in winter', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SettingsController settings = await SettingsController.load(
+      now: DateTime(2026, 12, 13),
+    );
+    await settings.setSnowEnabled(false);
+    expect(settings.snowEnabled, isFalse);
+
+    final SettingsController reloaded = await SettingsController.load(
+      now: DateTime(2026, 12, 20),
+    );
+    expect(reloaded.snowEnabled, isFalse);
+  });
+
   test('ignores an unknown saved value', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'theme_mode': 'sepia',

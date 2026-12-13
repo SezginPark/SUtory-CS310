@@ -109,11 +109,7 @@ class AppTheme {
           side: BorderSide(color: p.border),
         ),
       ),
-      dividerTheme: DividerThemeData(
-        color: p.border,
-        thickness: 0.6,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: p.border, thickness: 0.6, space: 1),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: p.surfaceMuted,
@@ -242,6 +238,23 @@ class AppTheme {
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accent),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) {
+          return s.contains(WidgetState.selected)
+              ? Colors.white
+              : p.textTertiary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((Set<WidgetState> s) {
+          return s.contains(WidgetState.selected) ? p.accent : p.surfaceMuted;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((
+          Set<WidgetState> s,
+        ) {
+          return s.contains(WidgetState.selected)
+              ? Colors.transparent
+              : p.border;
+        }),
+      ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: p.accent,
         selectionColor: p.accent.withValues(alpha: 0.25),

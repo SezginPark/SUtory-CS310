@@ -6,6 +6,7 @@ import 'state/app_state_scope.dart';
 import 'state/settings_controller.dart';
 import 'state/settings_scope.dart';
 import 'theme/app_theme.dart';
+import 'widgets/snowfall.dart';
 
 /// Root widget of SUtory. It owns the shared [AppState] and the user's
 /// [SettingsController] and exposes them to every screen.
@@ -49,6 +50,17 @@ class _SutoryAppState extends State<SutoryApp> {
               themeMode: _settings.themeMode,
               initialRoute: AppRoutes.login,
               routes: AppRoutes.routes,
+              // The snow is drawn above every screen. It is skipped when
+              // the phone asks for fewer animations.
+              builder: (BuildContext context, Widget? child) {
+                final bool showSnow =
+                    _settings.snowEnabled &&
+                    !MediaQuery.of(context).disableAnimations;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[child!, if (showSnow) const Snowfall()],
+                );
+              },
             );
           },
         ),

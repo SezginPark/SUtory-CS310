@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
+import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
 import 'package:sutory/widgets/segmented_control.dart';
+import 'package:sutory/widgets/snowfall.dart';
 
 /// Starts the app on a phone-sized screen.
 Future<void> pumpApp(
@@ -188,6 +190,43 @@ void main() {
     expect(searchField, findsOneWidget);
   });
 
+  testWidgets('snowfall can be turned on and off in settings', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Snowfall), findsNothing);
+
+    await tester.tap(find.text('Snowfall'));
+    // The snow keeps moving, so pump some frames instead of settling.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(Snowfall), findsOneWidget);
+
+    // The snow does not catch taps: the switch still works through it.
+    await tester.tap(find.text('Snowfall'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Snowfall), findsNothing);
+  });
+
+  testWidgets('no snow when the phone asks for fewer animations', (
+    WidgetTester tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    await tester.pumpWidget(
+      SutoryApp(settings: SettingsController(snowEnabled: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Snowfall), findsNothing);
+  });
+
   testWidgets('settings switch between light and dark theme', (
     WidgetTester tester,
   ) async {
@@ -207,14 +246,18 @@ void main() {
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(themeMode(), ThemeMode.dark);
-    expect(Theme.of(tester.element(find.text('Theme'))).brightness,
-        Brightness.dark);
+    expect(
+      Theme.of(tester.element(find.text('Theme'))).brightness,
+      Brightness.dark,
+    );
 
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(themeMode(), ThemeMode.light);
-    expect(Theme.of(tester.element(find.text('Theme'))).brightness,
-        Brightness.light);
+    expect(
+      Theme.of(tester.element(find.text('Theme'))).brightness,
+      Brightness.light,
+    );
 
     // Log out from Settings goes back to the login screen.
     await tester.tap(find.text('Log out'));
@@ -431,8 +474,7 @@ void main() {
     Size(360, 640), // compact Android phone
     Size(430, 932), // large phone
   ]) {
-    testWidgets(
-        'no overflow on a ${size.width.toInt()}x'
+    testWidgets('no overflow on a ${size.width.toInt()}x'
         '${size.height.toInt()} screen', (WidgetTester tester) async {
       await pumpApp(tester, size: size);
 
@@ -471,8 +513,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('su/Courses'));
       await tester.pumpAndSettle();
-      expect(find.text('Course questions and discussions · 1.2k members'),
-          findsOneWidget);
+      expect(
+        find.text('Course questions and discussions · 1.2k members'),
+        findsOneWidget,
+      );
       await tester.pageBack();
       await tester.pumpAndSettle();
 

@@ -10,7 +10,7 @@ import '../widgets/responsive_center.dart';
 import '../widgets/segmented_control.dart';
 
 /// Settings, opened from the gear icon on the Profile tab: the theme
-/// choice (System / Light / Dark) and Log out.
+/// choice (System / Light / Dark), the snow effect and Log out.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -67,6 +67,19 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                     ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _SettingsGroup(
+                child: SwitchListTile(
+                  value: settings.snowEnabled,
+                  onChanged: settings.setSnowEnabled,
+                  secondary: const Icon(Icons.ac_unit_rounded),
+                  title: const Text('Snowfall'),
+                  subtitle: Text(
+                    'Light snow over the app this winter.',
+                    style: context.text.meta,
                   ),
                 ),
               ),
