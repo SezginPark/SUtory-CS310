@@ -25,25 +25,34 @@ class VoteControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    // The score takes the color of the user's vote.
+    final Color scoreColor = switch (userVote) {
+      1 => p.upvote,
+      -1 => p.downvote,
+      _ => p.textSecondary,
+    };
+
     final List<Widget> children = <Widget>[
       _VoteArrow(
         icon: Icons.arrow_drop_up,
         tooltip: 'Upvote',
         isActive: userVote == 1,
+        activeColor: p.upvote,
         onPressed: onUpvote,
       ),
       Text(
         Formatters.compactCount(score),
         style: context.text.label.copyWith(
-          color: userVote == 0
-              ? context.palette.textSecondary
-              : context.palette.textPrimary,
+          color: scoreColor,
+          fontWeight: FontWeight.w600,
         ),
       ),
       _VoteArrow(
         icon: Icons.arrow_drop_down,
         tooltip: 'Downvote',
         isActive: userVote == -1,
+        activeColor: p.downvote,
         onPressed: onDownvote,
       ),
     ];
@@ -60,12 +69,14 @@ class _VoteArrow extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.isActive,
+    required this.activeColor,
     required this.onPressed,
   });
 
   final IconData icon;
   final String tooltip;
   final bool isActive;
+  final Color activeColor;
   final VoidCallback onPressed;
 
   @override
@@ -74,9 +85,7 @@ class _VoteArrow extends StatelessWidget {
       icon: Icon(icon),
       iconSize: 28,
       tooltip: tooltip,
-      color: isActive
-          ? context.palette.textPrimary
-          : context.palette.textTertiary,
+      color: isActive ? activeColor : context.palette.textTertiary,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 36, minHeight: 28),
       // Keep the arrows close to the score, as in the wireframes.

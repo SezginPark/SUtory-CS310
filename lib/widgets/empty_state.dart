@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
 
-/// Icon and message shown when a list has nothing to display.
+/// Icon and message shown when a list has nothing to display. The icon
+/// sits in a soft grey circle.
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.message});
 
@@ -12,6 +13,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xl,
@@ -20,7 +22,15 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 40, color: context.palette.textTertiary),
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: p.surfaceMuted,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 28, color: p.textSecondary),
+          ),
           const SizedBox(height: AppSpacing.md),
           Text(
             message,

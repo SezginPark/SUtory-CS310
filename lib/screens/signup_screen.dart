@@ -5,7 +5,9 @@ import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../utils/validators.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
+import '../widgets/auth_switch_text.dart';
 import '../widgets/dialogs/confirmation_dialog.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/responsive_center.dart';
@@ -70,10 +72,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      // No title or line in the app bar: the heading below is the title.
+      appBar: AppBar(shape: const Border()),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: AppSpacing.screen,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.sm,
+            AppSpacing.xl,
+            AppSpacing.xl,
+          ),
           child: ResponsiveCenter(
             child: Form(
               key: _formKey,
@@ -81,6 +89,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  Text('Create Account', style: context.text.display),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Join with your ${Validators.universityDomain} email.',
+                    style: context.text.bodyMuted,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
                   LabeledTextField(
                     label: 'Username',
                     controller: _usernameController,
@@ -118,14 +133,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     },
                     onFieldSubmitted: (String value) => _signUp(),
                   ),
-                  const SizedBox(height: AppSpacing.xxl),
+                  const SizedBox(height: AppSpacing.xl),
                   PrimaryButton(label: 'Sign Up', onPressed: _signUp),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Already have an account? Log in',
-                      textAlign: TextAlign.center,
+                    child: const AuthSwitchText(
+                      question: 'Already have an account?',
+                      action: 'Log in',
                     ),
                   ),
                 ],

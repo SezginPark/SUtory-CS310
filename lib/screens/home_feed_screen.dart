@@ -43,7 +43,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         itemBuilder: (BuildContext context, int index) {
           if (index == 0) {
             return Align(
-              alignment: Alignment.centerRight,
+              alignment: Alignment.centerLeft,
               child: PillDropdown<PostSort>(
                 label: 'Sort',
                 value: _sort,

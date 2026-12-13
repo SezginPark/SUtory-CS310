@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/post_card.dart';
+import 'package:sutory/widgets/segmented_control.dart';
 
 /// Starts the app on a phone-sized screen.
 Future<void> pumpApp(
@@ -30,6 +31,12 @@ Future<void> logIn(WidgetTester tester) async {
 
 /// The search box in the app bar of the main shell.
 final Finder searchField = find.widgetWithText(TextField, 'Search SUtory');
+
+/// A segment of the Posts / Comments switch on the profile.
+Finder profileTab(String label) => find.descendant(
+  of: find.byType(SegmentedControl<int>),
+  matching: find.text(label),
+);
 
 /// Scrolls the visible list until [finder] is built and on screen. Lists
 /// build their items lazily, so widgets below the fold cannot be found
@@ -355,8 +362,8 @@ void main() {
       // Profile -> Comments tab -> Delete dialog.
       await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.textContaining('Comments ('));
-      await tapVisible(tester, find.textContaining('Posts ('));
+      await tapVisible(tester, profileTab('Comments'));
+      await tapVisible(tester, profileTab('Posts'));
       await tapVisible(tester, find.text('Delete').first);
       expect(find.text('Delete post?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));

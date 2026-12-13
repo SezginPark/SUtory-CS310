@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 
-/// A row of pill buttons where exactly one is selected, e.g. the
-/// "Posts / Comments" switch on the profile screen.
+/// A row of pill chips where exactly one is selected, e.g. the
+/// "All / Posts / Communities" filter of the search. The selected chip is
+/// filled with the text color, the others are a light grey.
 class PillTabs extends StatelessWidget {
   const PillTabs({
     super.key,
@@ -47,27 +48,24 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
     final BorderRadius radius = BorderRadius.circular(AppRadius.pill);
-    return Material(
-      color: isSelected ? context.palette.accent : Colors.transparent,
-      shape: RoundedRectangleBorder(
+    return Semantics(
+      selected: isSelected,
+      child: Material(
+        color: isSelected ? p.textPrimary : p.surfaceMuted,
         borderRadius: radius,
-        side: BorderSide(color: context.palette.accent, width: 1.5),
-      ),
-      child: InkWell(
-        borderRadius: radius,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm,
-          ),
-          child: Text(
-            label,
-            style: context.text.pill.copyWith(
-              color: isSelected
-                  ? context.palette.onAccent
-                  : context.palette.textPrimary,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            child: Text(
+              label,
+              style: context.text.pill.copyWith(
+                color: isSelected ? p.background : p.textPrimary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
           ),
         ),

@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 
-/// Pill-shaped button that opens a dropdown list, e.g. "Sort: New ▾" on the
-/// feeds and "Show: All ▾" on the search screen. The selected option has a
-/// check mark.
+/// Small grey chip that opens a dropdown list, e.g. the sort order
+/// "⇅ New ⌄" on the feeds. The selected option has a check mark.
 class PillDropdown<T> extends StatelessWidget {
   const PillDropdown({
     super.key,
@@ -15,7 +14,7 @@ class PillDropdown<T> extends StatelessWidget {
     required this.onSelected,
   });
 
-  /// Text before the colon, e.g. "Sort".
+  /// What the chip chooses, e.g. "Sort". Used for the tooltip.
   final String label;
   final T value;
 
@@ -52,28 +51,33 @@ class PillDropdown<T> extends StatelessWidget {
         ];
       },
       child: Container(
-        padding: const EdgeInsets.only(
-          left: AppSpacing.lg,
-          right: AppSpacing.sm,
-          top: AppSpacing.xs + 2,
-          bottom: AppSpacing.xs + 2,
-        ),
+        padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
         decoration: BoxDecoration(
+          color: context.palette.surfaceMuted,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: context.palette.accent, width: 1.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            Icon(
+              Icons.swap_vert_rounded,
+              size: 16,
+              color: context.palette.textSecondary,
+            ),
+            const SizedBox(width: 6),
             Flexible(
               child: Text(
-                '$label: ${options[value]}',
+                options[value] ?? '',
                 style: context.text.pill,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Icon(Icons.arrow_drop_down, color: context.palette.textPrimary),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: context.palette.textSecondary,
+            ),
           ],
         ),
       ),

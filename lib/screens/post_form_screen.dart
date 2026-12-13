@@ -259,13 +259,10 @@ class _AddImageButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius radius = BorderRadius.circular(AppRadius.sm);
+    final BorderRadius radius = BorderRadius.circular(AppRadius.md);
     return Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: context.palette.border),
-      ),
+      color: context.palette.surfaceMuted,
+      borderRadius: radius,
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,

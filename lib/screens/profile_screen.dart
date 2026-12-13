@@ -10,9 +10,9 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/pill_tabs.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/segmented_control.dart';
 import '../widgets/user_avatar.dart';
 
 /// Wireframe 9 - Profile. The user's info and karma, with tabs for their
@@ -41,28 +41,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: AppSpacing.screen,
         children: <Widget>[
           const SizedBox(height: AppSpacing.sm),
-          Center(child: UserAvatar(name: user.username, radius: 40)),
+          Center(child: _AvatarRing(name: user.username)),
           const SizedBox(height: AppSpacing.md),
           Text(
             user.handle,
             style: context.text.heading,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 2),
           Text(
-            'Joined ${Formatters.monthYear(user.joinedAt)} · '
-            '${user.karma} karma',
+            'Joined ${Formatters.monthYear(user.joinedAt)}',
             style: context.text.meta,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.lg),
-          PillTabs(
-            labels: <String>[
-              'Posts (${posts.length})',
-              'Comments (${comments.length})',
+          _StatsRow(
+            stats: <(String, String)>[
+              (Formatters.compactCount(user.karma), 'Karma'),
+              ('${posts.length}', 'Posts'),
+              ('${comments.length}', 'Comments'),
             ],
-            selectedIndex: _tab,
-            onSelected: (int index) => setState(() => _tab = index),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SegmentedControl<int>(
+            value: _tab,
+            onChanged: (int tab) => setState(() => _tab = tab),
+            options: const <SegmentOption<int>>[
+              SegmentOption<int>(
+                value: 0,
+                label: 'Posts',
+                icon: Icons.article_outlined,
+              ),
+              SegmentOption<int>(
+                value: 1,
+                label: 'Comments',
+                icon: Icons.chat_bubble_outline_rounded,
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           if (_tab == 0) ...<Widget>[
@@ -99,6 +114,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The avatar inside a thin accent ring.
+class _AvatarRing extends StatelessWidget {
+  const _AvatarRing({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[p.accent, p.upvote],
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: p.background, shape: BoxShape.circle),
+        child: UserAvatar(name: name, radius: 40),
+      ),
+    );
+  }
+}
+
+/// Numbers under the name (karma, posts, comments), split by thin lines.
+class _StatsRow extends StatelessWidget {
+  const _StatsRow({required this.stats});
+
+  /// (value, label) pairs.
+  final List<(String, String)> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        for (int i = 0; i < stats.length; i++) ...<Widget>[
+          if (i > 0)
+            Container(width: 0.6, height: 28, color: context.palette.border),
+          Expanded(
+            child: Column(
+              children: <Widget>[
+                Text(stats[i].$1, style: context.text.heading),
+                Text(stats[i].$2, style: context.text.meta),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

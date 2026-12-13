@@ -17,10 +17,18 @@ Future<void> showConfirmationDialog(
     builder: (BuildContext dialogContext) {
       return AlertDialog(
         scrollable: true,
-        icon: Icon(
-          Icons.check_circle_outline,
-          color: context.palette.accent,
-          size: 40,
+        icon: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: context.palette.accentSoft,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.check_rounded,
+            color: context.palette.accent,
+            size: 30,
+          ),
         ),
         title: Text(title, textAlign: TextAlign.center),
         content: Text(message, textAlign: TextAlign.center),

@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/auth_switch_text.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/responsive_center.dart';
 
@@ -44,61 +45,67 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SUtory'),
-        automaticallyImplyLeading: false,
-      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: AppSpacing.screen,
-          child: ResponsiveCenter(
-            child: Form(
-              key: _formKey,
-              autovalidateMode: _autovalidateMode,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const SizedBox(height: AppSpacing.lg),
-                  const Center(child: AppLogo(size: 96)),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'The campus forum for Sabancı students',
-                    style: context.text.bodyMuted,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  LabeledTextField(
-                    label: 'University email',
-                    controller: _emailController,
-                    hintText: 'name${Validators.universityDomain}',
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    validator: Validators.universityEmail,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  LabeledTextField(
-                    label: 'Password',
-                    controller: _passwordController,
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
-                    validator: (String? value) {
-                      return Validators.requiredField(value, 'Password');
-                    },
-                    onFieldSubmitted: (String value) => _logIn(),
-                  ),
-                  const SizedBox(height: AppSpacing.xxl),
-                  PrimaryButton(label: 'Log In', onPressed: _logIn),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(context).pushNamed(AppRoutes.signUp);
-                    },
-                    child: const Text(
-                      "Don't have an account? Sign up",
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.xl,
+            ),
+            child: ResponsiveCenter(
+              child: Form(
+                key: _formKey,
+                autovalidateMode: _autovalidateMode,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Center(child: AppLogo(size: 72)),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      'Welcome back',
+                      style: context.text.display,
                       textAlign: TextAlign.center,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'The campus forum for Sabancı students',
+                      style: context.text.bodyMuted,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
+                    LabeledTextField(
+                      label: 'University email',
+                      controller: _emailController,
+                      hintText: 'name${Validators.universityDomain}',
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      validator: Validators.universityEmail,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    LabeledTextField(
+                      label: 'Password',
+                      controller: _passwordController,
+                      obscureText: true,
+                      textInputAction: TextInputAction.done,
+                      validator: (String? value) {
+                        return Validators.requiredField(value, 'Password');
+                      },
+                      onFieldSubmitted: (String value) => _logIn(),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    PrimaryButton(label: 'Log In', onPressed: _logIn),
+                    const SizedBox(height: AppSpacing.md),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pushNamed(AppRoutes.signUp);
+                      },
+                      child: const AuthSwitchText(
+                        question: "Don't have an account?",
+                        action: 'Sign up',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
