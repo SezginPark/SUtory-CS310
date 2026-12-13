@@ -7,7 +7,7 @@ import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/pill_tabs.dart';
@@ -49,14 +49,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: AppSpacing.md),
           Text(
             user.handle,
-            style: AppTextStyles.heading,
+            style: context.text.heading,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Joined ${Formatters.monthYear(user.joinedAt)} · '
             '${user.karma} karma',
-            style: AppTextStyles.meta,
+            style: context.text.meta,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -142,17 +142,17 @@ class _ProfileCommentCard extends StatelessWidget {
             children: <Widget>[
               Text(
                 'On: $postTitle',
-                style: AppTextStyles.meta,
+                style: context.text.meta,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: AppSpacing.xs),
-              Text(comment.content, style: AppTextStyles.body),
+              Text(comment.content, style: context.text.body),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '${comment.score} points · '
                 '${Formatters.timeAgo(comment.createdAt)}',
-                style: AppTextStyles.meta,
+                style: context.text.meta,
               ),
             ],
           ),

@@ -5,9 +5,8 @@ import '../models/community.dart';
 import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/community_tile.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/pill_dropdown.dart';
@@ -56,13 +55,13 @@ class _SearchScreenState extends State<SearchScreen> {
             child: TextField(
               controller: _queryController,
               textInputAction: TextInputAction.search,
-              style: AppTextStyles.body,
+              style: context.text.body,
               onChanged: (String value) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Search posts or communities',
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search,
-                  color: AppColors.textSecondary,
+                  color: context.palette.textSecondary,
                 ),
                 suffixIcon: query.isEmpty
                     ? null
@@ -146,7 +145,7 @@ class _SectionLabel extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.sm,
       ),
-      child: Text(text, style: AppTextStyles.meta),
+      child: Text(text, style: context.text.meta),
     );
   }
 }

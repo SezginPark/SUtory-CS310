@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 
 /// "Join" / "Joined" toggle for a community.
 /// Outlined while not joined, filled once joined.
 class JoinButton extends StatelessWidget {
-  const JoinButton(
-      {super.key, required this.isJoined, required this.onPressed});
+  const JoinButton({
+    super.key,
+    required this.isJoined,
+    required this.onPressed,
+  });
 
   final bool isJoined;
   final VoidCallback onPressed;
@@ -25,7 +28,7 @@ class JoinButton extends StatelessWidget {
           minimumSize: _size,
           padding: _padding,
           shape: const StadiumBorder(),
-          textStyle: AppTextStyles.pill,
+          textStyle: context.text.pill,
         ),
         onPressed: onPressed,
         child: const Text('Joined'),
@@ -35,7 +38,7 @@ class JoinButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         minimumSize: _size,
         padding: _padding,
-        textStyle: AppTextStyles.pill,
+        textStyle: context.text.pill,
       ),
       onPressed: onPressed,
       child: const Text('Join'),

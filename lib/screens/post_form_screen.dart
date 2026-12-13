@@ -6,9 +6,8 @@ import '../models/community.dart';
 import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 import '../utils/validators.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/dialogs/confirmation_dialog.dart';
@@ -55,8 +54,9 @@ class _PostFormScreenState extends State<PostFormScreen> {
     // Pre-fill the form: with the post when editing, or with the community
     // the user came from when creating.
     final AppState state = AppStateScope.read(context);
-    final Post? post =
-        widget.isEditing ? state.postById(widget.editPostId!) : null;
+    final Post? post = widget.isEditing
+        ? state.postById(widget.editPostId!)
+        : null;
     if (post != null) {
       _communityId = post.communityId;
       _titleController.text = post.title;
@@ -144,7 +144,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text('Community', style: AppTextStyles.label),
+                  Text('Community', style: context.text.label),
                   const SizedBox(height: AppSpacing.xs),
                   _CommunityField(
                     communities: communities,
@@ -222,16 +222,13 @@ class _CommunityField extends StatelessWidget {
             child: DropdownButton<String>(
               value: field.value,
               isExpanded: true,
-              dropdownColor: AppColors.surface,
-              style: AppTextStyles.body,
-              icon: const Icon(
+              dropdownColor: context.palette.surface,
+              style: context.text.body,
+              icon: Icon(
                 Icons.arrow_drop_down,
-                color: AppColors.textPrimary,
+                color: context.palette.textPrimary,
               ),
-              hint: const Text(
-                'Choose a community',
-                style: AppTextStyles.bodyMuted,
-              ),
+              hint: Text('Choose a community', style: context.text.bodyMuted),
               items: <DropdownMenuItem<String>>[
                 for (final Community community in communities)
                   DropdownMenuItem<String>(
@@ -267,12 +264,12 @@ class _AddImageButton extends StatelessWidget {
       color: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.palette.border),
       ),
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.lg,
@@ -285,15 +282,13 @@ class _AddImageButton extends StatelessWidget {
                 children: <Widget>[
                   Icon(Icons.add_photo_alternate_outlined, size: 20),
                   SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    child: Text('Add image', style: AppTextStyles.label),
-                  ),
+                  Flexible(child: Text('Add image', style: context.text.label)),
                 ],
               ),
               SizedBox(height: AppSpacing.xs),
               Text(
                 'Attaches a sample photo for now',
-                style: AppTextStyles.meta,
+                style: context.text.meta,
                 textAlign: TextAlign.center,
               ),
             ],

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
 import '../app_buttons.dart';
 
 /// Shows a confirmation dialog after a form was submitted successfully
@@ -17,9 +17,9 @@ Future<void> showConfirmationDialog(
     builder: (BuildContext dialogContext) {
       return AlertDialog(
         scrollable: true,
-        icon: const Icon(
+        icon: Icon(
           Icons.check_circle_outline,
-          color: AppColors.primary,
+          color: context.palette.accent,
           size: 40,
         ),
         title: Text(title, textAlign: TextAlign.center),

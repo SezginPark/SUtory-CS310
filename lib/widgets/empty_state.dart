@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 
 /// Icon and message shown when a list has nothing to display.
 class EmptyState extends StatelessWidget {
@@ -21,11 +20,11 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 40, color: AppColors.border),
+          Icon(icon, size: 40, color: context.palette.textTertiary),
           const SizedBox(height: AppSpacing.md),
           Text(
             message,
-            style: AppTextStyles.bodyMuted,
+            style: context.text.bodyMuted,
             textAlign: TextAlign.center,
           ),
         ],

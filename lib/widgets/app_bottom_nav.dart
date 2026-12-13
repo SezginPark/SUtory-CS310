@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// The bottom navigation bar with the four main tabs.
 /// Used by the main shell and by the community page.
@@ -26,8 +26,8 @@ class AppBottomNav extends StatelessWidget {
     return DecoratedBox(
       // Drawn on top of the bar, otherwise the bar would cover the line.
       position: DecorationPosition.foreground,
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.border)),
       ),
       child: BottomNavigationBar(
         currentIndex: currentIndex,

@@ -32,9 +32,8 @@ class _SutoryAppState extends State<SutoryApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
-        // Widgets still use the fixed dark colors, so the light theme is
-        // not switched on yet.
-        themeMode: ThemeMode.dark,
+        // Follows the light / dark setting of the phone.
+        themeMode: ThemeMode.system,
         initialRoute: AppRoutes.login,
         routes: AppRoutes.routes,
       ),

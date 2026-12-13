@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/community.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'join_button.dart';
 import 'user_avatar.dart';
@@ -42,14 +42,14 @@ class CommunityTile extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     community.displayName,
-                    style: AppTextStyles.cardTitle,
+                    style: context.text.cardTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${Formatters.compactCount(community.memberCount)} members',
-                    style: AppTextStyles.meta,
+                    style: context.text.meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

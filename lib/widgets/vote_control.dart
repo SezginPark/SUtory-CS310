@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 
 /// Up arrow, score and down arrow. Vertical on post cards, horizontal on
@@ -35,9 +34,10 @@ class VoteControl extends StatelessWidget {
       ),
       Text(
         Formatters.compactCount(score),
-        style: AppTextStyles.label.copyWith(
-          color:
-              userVote == 0 ? AppColors.textSecondary : AppColors.textPrimary,
+        style: context.text.label.copyWith(
+          color: userVote == 0
+              ? context.palette.textSecondary
+              : context.palette.textPrimary,
         ),
       ),
       _VoteArrow(
@@ -74,7 +74,9 @@ class _VoteArrow extends StatelessWidget {
       icon: Icon(icon),
       iconSize: 28,
       tooltip: tooltip,
-      color: isActive ? AppColors.textPrimary : AppColors.border,
+      color: isActive
+          ? context.palette.textPrimary
+          : context.palette.textTertiary,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 36, minHeight: 28),
       // Keep the arrows close to the score, as in the wireframes.

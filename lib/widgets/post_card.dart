@@ -6,7 +6,7 @@ import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
@@ -93,21 +93,21 @@ class PostCard extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       meta,
-                      style: AppTextStyles.meta,
+                      style: context.text.meta,
                       maxLines: expanded ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       post.title,
-                      style: AppTextStyles.cardTitle,
+                      style: context.text.cardTitle,
                       maxLines: expanded ? null : 2,
                       overflow: expanded ? null : TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       post.content,
-                      style: AppTextStyles.bodyMuted,
+                      style: context.text.bodyMuted,
                       maxLines: expanded ? null : 2,
                       overflow: expanded ? null : TextOverflow.ellipsis,
                     ),
@@ -121,7 +121,7 @@ class PostCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           Formatters.commentCount(commentCount),
-                          style: AppTextStyles.meta,
+                          style: context.text.meta,
                         ),
                         if (isOwn && onEdit != null)
                           _CardAction(label: 'Edit', onTap: onEdit!),
@@ -160,9 +160,9 @@ class _CardAction extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        const Padding(
-          padding: EdgeInsets.only(left: AppSpacing.sm),
-          child: Text('·', style: AppTextStyles.meta),
+        Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.sm),
+          child: Text('·', style: context.text.meta),
         ),
         InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -172,7 +172,7 @@ class _CardAction extends StatelessWidget {
               horizontal: AppSpacing.sm,
               vertical: AppSpacing.sm,
             ),
-            child: Text(label, style: AppTextStyles.action),
+            child: Text(label, style: context.text.action),
           ),
         ),
       ],

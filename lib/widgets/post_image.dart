@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 
 /// An image loaded from a network URL, shown in a fixed 16:9 box.
 ///
@@ -24,36 +23,33 @@ class PostImage extends StatelessWidget {
           url,
           fit: BoxFit.cover,
           semanticLabel: 'Post image',
-          loadingBuilder: (
-            BuildContext context,
-            Widget child,
-            ImageChunkEvent? progress,
-          ) {
-            if (progress == null) return child;
-            return const _ImagePlaceholder(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            );
-          },
+          loadingBuilder:
+              (BuildContext context, Widget child, ImageChunkEvent? progress) {
+                if (progress == null) return child;
+                return const _ImagePlaceholder(
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              },
           errorBuilder:
               (BuildContext context, Object error, StackTrace? stack) {
-            return const _ImagePlaceholder(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(
-                    Icons.broken_image_outlined,
-                    color: AppColors.textSecondary,
+                return _ImagePlaceholder(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.broken_image_outlined,
+                        color: context.palette.textSecondary,
+                      ),
+                      SizedBox(height: AppSpacing.xs),
+                      Text('Image unavailable', style: context.text.meta),
+                    ],
                   ),
-                  SizedBox(height: AppSpacing.xs),
-                  Text('Image unavailable', style: AppTextStyles.meta),
-                ],
-              ),
-            );
-          },
+                );
+              },
         ),
       ),
     );
@@ -68,7 +64,7 @@ class _ImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppColors.background,
+      color: context.palette.surfaceMuted,
       child: Center(child: child),
     );
   }

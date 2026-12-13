@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 
 /// Pill-shaped button that opens a dropdown list, e.g. "Sort: New ▾" on the
 /// feeds and "Show: All ▾" on the search screen. The selected option has a
@@ -42,11 +41,11 @@ class PillDropdown<T> extends StatelessWidget {
                     Icons.check,
                     size: 18,
                     color: option.key == value
-                        ? AppColors.textPrimary
+                        ? context.palette.textPrimary
                         : Colors.transparent,
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(option.value, style: AppTextStyles.body),
+                  Text(option.value, style: context.text.body),
                 ],
               ),
             ),
@@ -61,7 +60,7 @@ class PillDropdown<T> extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: AppColors.primary, width: 1.5),
+          border: Border.all(color: context.palette.accent, width: 1.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -69,12 +68,12 @@ class PillDropdown<T> extends StatelessWidget {
             Flexible(
               child: Text(
                 '$label: ${options[value]}',
-                style: AppTextStyles.pill,
+                style: context.text.pill,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            const Icon(Icons.arrow_drop_down, color: AppColors.textPrimary),
+            Icon(Icons.arrow_drop_down, color: context.palette.textPrimary),
           ],
         ),
       ),

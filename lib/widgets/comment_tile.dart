@@ -5,9 +5,8 @@ import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 import '../utils/formatters.dart';
 import 'vote_control.dart';
 
@@ -23,7 +22,8 @@ class CommentTile extends StatelessWidget {
     final AppState state = AppStateScope.of(context);
     final AppUser author = state.userById(comment.authorId);
     final bool isOwn = comment.authorId == SampleData.currentUserId;
-    final String meta = '${author.handle}${isOwn ? ' (you)' : ''} · '
+    final String meta =
+        '${author.handle}${isOwn ? ' (you)' : ''} · '
         '${Formatters.timeAgo(comment.createdAt)}';
 
     return Padding(
@@ -36,9 +36,9 @@ class CommentTile extends StatelessWidget {
           AppSpacing.xs,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: context.palette.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,17 +46,17 @@ class CommentTile extends StatelessWidget {
             Row(
               children: <Widget>[
                 if (comment.isReply) ...<Widget>[
-                  const Icon(
+                  Icon(
                     Icons.subdirectory_arrow_right,
                     size: 14,
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                 ],
                 Expanded(
                   child: Text(
                     meta,
-                    style: AppTextStyles.meta,
+                    style: context.text.meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -64,7 +64,7 @@ class CommentTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(comment.content, style: AppTextStyles.body),
+            Text(comment.content, style: context.text.body),
             Row(
               children: <Widget>[
                 VoteControl(
@@ -77,7 +77,7 @@ class CommentTile extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 TextButton(
                   style: TextButton.styleFrom(
-                    textStyle: AppTextStyles.action,
+                    textStyle: context.text.action,
                     minimumSize: const Size(48, 36),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,

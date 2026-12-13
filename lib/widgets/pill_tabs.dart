@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 
 /// A row of pill buttons where exactly one is selected, e.g. the
 /// "Posts / Comments" switch on the profile screen.
@@ -50,10 +49,10 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final BorderRadius radius = BorderRadius.circular(AppRadius.pill);
     return Material(
-      color: isSelected ? AppColors.primary : Colors.transparent,
+      color: isSelected ? context.palette.accent : Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: AppColors.primary, width: 1.5),
+        side: BorderSide(color: context.palette.accent, width: 1.5),
       ),
       child: InkWell(
         borderRadius: radius,
@@ -65,8 +64,10 @@ class _Pill extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: AppTextStyles.pill.copyWith(
-              color: isSelected ? AppColors.onPrimary : AppColors.textPrimary,
+            style: context.text.pill.copyWith(
+              color: isSelected
+                  ? context.palette.onAccent
+                  : context.palette.textPrimary,
             ),
           ),
         ),

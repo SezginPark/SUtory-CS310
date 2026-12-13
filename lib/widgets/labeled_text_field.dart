@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 
 /// A form field with its label above it, as in the wireframes.
 /// Validation errors are shown inline under the field.
@@ -36,7 +36,7 @@ class LabeledTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label, style: AppTextStyles.label),
+        Text(label, style: context.text.label),
         const SizedBox(height: AppSpacing.xs),
         TextFormField(
           controller: controller,
@@ -47,7 +47,7 @@ class LabeledTextField extends StatelessWidget {
           minLines: minLines,
           maxLines: maxLines,
           onFieldSubmitted: onFieldSubmitted,
-          style: AppTextStyles.body,
+          style: context.text.body,
           decoration: InputDecoration(hintText: hintText),
         ),
       ],

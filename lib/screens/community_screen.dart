@@ -6,7 +6,7 @@ import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/empty_state.dart';
@@ -144,18 +144,15 @@ class _CommunityHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(community.displayName, style: AppTextStyles.heading),
+            Text(community.displayName, style: context.text.heading),
             const SizedBox(height: AppSpacing.xs),
             Text(
               '${community.description} · '
               '${Formatters.compactCount(community.memberCount)} members',
-              style: AppTextStyles.meta,
+              style: context.text.meta,
             ),
             const SizedBox(height: AppSpacing.sm),
-            JoinButton(
-              isJoined: community.isJoined,
-              onPressed: onJoinPressed,
-            ),
+            JoinButton(isJoined: community.isJoined, onPressed: onJoinPressed),
           ],
         ),
       ),

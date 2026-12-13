@@ -5,9 +5,8 @@ import '../models/comment.dart';
 import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/post_card.dart';
@@ -53,11 +52,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     final String text = _commentController.text.trim();
     if (text.isEmpty) return;
 
-    AppStateScope.read(context).addComment(
-      postId: widget.postId,
-      content: text,
-      replyTo: _replyTo,
-    );
+    AppStateScope.read(
+      context,
+    ).addComment(postId: widget.postId, content: text, replyTo: _replyTo);
     _commentController.clear();
     _commentFocus.unfocus();
     setState(() => _replyTo = null);
@@ -106,7 +103,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       'Comments (${comments.length})',
-                      style: AppTextStyles.sectionTitle,
+                      style: context.text.sectionTitle,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     if (comments.isEmpty)
@@ -170,9 +167,9 @@ class _CommentComposer extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.sm,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: context.palette.background,
+        border: Border(top: BorderSide(color: context.palette.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -183,7 +180,7 @@ class _CommentComposer extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Replying to $replyingTo',
-                    style: AppTextStyles.meta,
+                    style: context.text.meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -206,14 +203,14 @@ class _CommentComposer extends StatelessWidget {
                   minLines: 1,
                   maxLines: 3,
                   textInputAction: TextInputAction.newline,
-                  style: AppTextStyles.body,
+                  style: context.text.body,
                   decoration: InputDecoration(
                     hintText: replyingTo == null
                         ? 'Write a comment'
                         : 'Write a reply',
-                    border: _pillBorder(AppColors.border),
-                    enabledBorder: _pillBorder(AppColors.border),
-                    focusedBorder: _pillBorder(AppColors.primary),
+                    border: _pillBorder(context.palette.border),
+                    enabledBorder: _pillBorder(context.palette.border),
+                    focusedBorder: _pillBorder(context.palette.accent),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
                       vertical: AppSpacing.md,
@@ -225,19 +222,20 @@ class _CommentComposer extends StatelessWidget {
               // The button is disabled while the text box is empty.
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
-                builder: (
-                  BuildContext context,
-                  TextEditingValue value,
-                  Widget? child,
-                ) {
-                  return FilledButton(
-                    style: FilledButton.styleFrom(
-                      shape: const StadiumBorder(),
-                    ),
-                    onPressed: value.text.trim().isEmpty ? null : onSend,
-                    child: const Text('Send'),
-                  );
-                },
+                builder:
+                    (
+                      BuildContext context,
+                      TextEditingValue value,
+                      Widget? child,
+                    ) {
+                      return FilledButton(
+                        style: FilledButton.styleFrom(
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: value.text.trim().isEmpty ? null : onSend,
+                        child: const Text('Send'),
+                      );
+                    },
               ),
             ],
           ),

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_routes.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_logo.dart';
@@ -61,9 +61,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   const Center(child: AppLogo(size: 96)),
                   const SizedBox(height: AppSpacing.sm),
-                  const Text(
+                  Text(
                     'The campus forum for Sabancı students',
-                    style: AppTextStyles.bodyMuted,
+                    style: context.text.bodyMuted,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: AppSpacing.xl),

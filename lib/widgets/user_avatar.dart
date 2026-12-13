@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 
 /// Round placeholder avatar showing the first letter of a name.
 class UserAvatar extends StatelessWidget {
@@ -15,10 +14,10 @@ class UserAvatar extends StatelessWidget {
     final String initial = name.isEmpty ? '?' : name[0].toUpperCase();
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.border,
+      backgroundColor: context.palette.surfaceMuted,
       child: Text(
         initial,
-        style: AppTextStyles.heading.copyWith(fontSize: radius * 0.9),
+        style: context.text.heading.copyWith(fontSize: radius * 0.9),
       ),
     );
   }

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
-import '../../theme/app_text_styles.dart';
 import '../app_buttons.dart';
 
 /// Reasons a user can pick when reporting a post.
@@ -74,16 +73,15 @@ class _ReportPostDialogState extends State<ReportPostDialog> {
                 controller: _detailsController,
                 minLines: 2,
                 maxLines: 4,
-                style: AppTextStyles.body,
+                style: context.text.body,
                 decoration: const InputDecoration(
                   hintText: 'Please describe the problem... (optional)',
-                  fillColor: AppColors.background,
                 ),
               ),
             ],
             if (_showError) ...<Widget>[
               const SizedBox(height: AppSpacing.sm),
-              const Text('Please select a reason', style: AppTextStyles.error),
+              Text('Please select a reason', style: context.text.error),
             ],
           ],
         ),
@@ -126,13 +124,13 @@ class _ReasonOption extends StatelessWidget {
                   ? Icons.radio_button_checked
                   : Icons.radio_button_unchecked,
               size: 20,
-              color: AppColors.textPrimary,
+              color: context.palette.textPrimary,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 label,
-                style: AppTextStyles.body.copyWith(
+                style: context.text.body.copyWith(
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
@@ -158,8 +156,6 @@ Future<void> showReportDialog(BuildContext context) async {
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
-        content: Text('Report submitted (${reason.label}). Thank you!'),
-      ),
+      SnackBar(content: Text('Report submitted (${reason.label}). Thank you!')),
     );
 }
