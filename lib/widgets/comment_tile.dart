@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../state/app_state.dart';
@@ -8,23 +7,44 @@ import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
+import 'dialogs/delete_comment_dialog.dart';
 import 'vote_control.dart';
 
 /// One comment under a post. Replies are indented and marked with an arrow.
+///
+/// The current user's own comments also show Edit and Delete.
 class CommentTile extends StatelessWidget {
-  const CommentTile({super.key, required this.comment, required this.onReply});
+  const CommentTile({
+    super.key,
+    required this.comment,
+    required this.onReply,
+    this.onEdit,
+    this.onDeleted,
+  });
 
   final Comment comment;
   final VoidCallback onReply;
+
+  /// Called when the user taps Edit on their own comment.
+  final VoidCallback? onEdit;
+
+  /// Called after the user confirmed deleting their own comment.
+  final VoidCallback? onDeleted;
+
+  Future<void> _delete(BuildContext context) async {
+    final bool deleted = await confirmAndDeleteComment(context, comment);
+    if (deleted) onDeleted?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
     final AppUser author = state.userById(comment.authorId);
-    final bool isOwn = comment.authorId == SampleData.currentUserId;
+    final bool isOwn = state.isOwnComment(comment);
     final String meta =
         '${author.handle}${isOwn ? ' (you)' : ''} · '
-        '${Formatters.timeAgo(comment.createdAt)}';
+        '${Formatters.timeAgo(comment.createdAt)}'
+        '${comment.isEdited ? ' · edited' : ''}';
 
     return Padding(
       padding: EdgeInsets.only(left: comment.isReply ? AppSpacing.xl : 0),
@@ -75,22 +95,40 @@ class CommentTile extends StatelessWidget {
                   onDownvote: () => state.voteComment(comment.id, -1),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    textStyle: context.text.action,
-                    minimumSize: const Size(48, 36),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
+                _CommentAction(label: 'Reply', onPressed: onReply),
+                if (isOwn && onEdit != null)
+                  _CommentAction(label: 'Edit', onPressed: onEdit!),
+                if (isOwn)
+                  _CommentAction(
+                    label: 'Delete',
+                    onPressed: () => _delete(context),
                   ),
-                  onPressed: onReply,
-                  child: const Text('Reply'),
-                ),
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Small text button in the bottom row of a comment.
+class _CommentAction extends StatelessWidget {
+  const _CommentAction({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      style: TextButton.styleFrom(
+        textStyle: context.text.action,
+        minimumSize: const Size(48, 36),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      ),
+      onPressed: onPressed,
+      child: Text(label),
     );
   }
 }

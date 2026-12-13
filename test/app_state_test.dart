@@ -202,6 +202,37 @@ void main() {
       expect(state.commentsForPost('p_step2').last.content, 'Hello');
       expect(state.commentCount('p_step2'), 4);
     });
+
+    test('editing an own comment changes its text and marks it edited', () {
+      state.editComment('cm_4', '  Updated text  ');
+      final Comment edited = state
+          .commentsForPost('p_calculator')
+          .firstWhere((Comment c) => c.id == 'cm_4');
+      expect(edited.content, 'Updated text');
+      expect(edited.isEdited, isTrue);
+    });
+
+    test("other users' comments and empty text cannot be edited", () {
+      state.editComment('cm_1', 'Hacked');
+      state.editComment('cm_4', '   ');
+      final List<Comment> all = <Comment>[
+        ...state.commentsForPost('p_step2'),
+        ...state.commentsForPost('p_calculator'),
+      ];
+      expect(all.firstWhere((Comment c) => c.id == 'cm_1').isEdited, isFalse);
+      expect(all.firstWhere((Comment c) => c.id == 'cm_4').isEdited, isFalse);
+    });
+
+    test('deleting an own comment also removes its replies', () {
+      expect(state.commentCount('p_calculator'), 2);
+      state.deleteComment('cm_4');
+      expect(state.commentCount('p_calculator'), 0);
+    });
+
+    test("other users' comments cannot be deleted", () {
+      state.deleteComment('cm_1');
+      expect(state.commentCount('p_step2'), 3);
+    });
   });
 
   group('communities and search', () {

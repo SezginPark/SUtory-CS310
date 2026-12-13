@@ -15,7 +15,8 @@ import '../widgets/responsive_center.dart';
 /// Wireframe 6 - Post Detail. The full post, its comments (replies are
 /// indented) and a box to write a comment or a reply.
 ///
-/// Own posts show Edit and Delete, other users' posts show Report.
+/// Own posts show Edit and Delete, other users' posts show Report. Own
+/// comments and replies can be edited in the comment box or deleted.
 class PostDetailScreen extends StatefulWidget {
   const PostDetailScreen({super.key, required this.postId});
 
@@ -32,6 +33,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   /// The comment the user is replying to, or null for a top-level comment.
   Comment? _replyTo;
 
+  /// The user's own comment that is being edited in the comment box.
+  Comment? _editing;
+
   /// Last version of the post that was found. Keeps the screen filled while
   /// it slides away after the post was deleted.
   Post? _lastPost;
@@ -44,20 +48,59 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   void _startReply(Comment comment) {
-    setState(() => _replyTo = comment);
+    if (_editing != null) _commentController.clear();
+    setState(() {
+      _editing = null;
+      _replyTo = comment;
+    });
     _commentFocus.requestFocus();
+  }
+
+  void _startEdit(Comment comment) {
+    setState(() {
+      _replyTo = null;
+      _editing = comment;
+    });
+    _commentController.value = TextEditingValue(
+      text: comment.content,
+      selection: TextSelection.collapsed(offset: comment.content.length),
+    );
+    _commentFocus.requestFocus();
+  }
+
+  /// Leaves reply or edit mode and empties the box if it held an edit.
+  void _resetComposer() {
+    if (_editing != null) _commentController.clear();
+    setState(() {
+      _replyTo = null;
+      _editing = null;
+    });
+  }
+
+  /// Leaves reply or edit mode when the comment it points to was deleted.
+  void _onCommentDeleted(Comment deleted) {
+    if (!mounted) return;
+    bool affects(Comment? c) =>
+        c != null && (c.id == deleted.id || c.parentId == deleted.id);
+    if (affects(_replyTo) || affects(_editing)) _resetComposer();
   }
 
   void _sendComment() {
     final String text = _commentController.text.trim();
     if (text.isEmpty) return;
 
-    AppStateScope.read(
-      context,
-    ).addComment(postId: widget.postId, content: text, replyTo: _replyTo);
+    final AppState state = AppStateScope.read(context);
+    if (_editing != null) {
+      state.editComment(_editing!.id, text);
+    } else {
+      state.addComment(postId: widget.postId, content: text, replyTo: _replyTo);
+    }
     _commentController.clear();
     _commentFocus.unfocus();
-    setState(() => _replyTo = null);
+    setState(() {
+      _replyTo = null;
+      _editing = null;
+    });
   }
 
   @override
@@ -118,6 +161,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                           key: ValueKey<String>(comment.id),
                           comment: comment,
                           onReply: () => _startReply(comment),
+                          onEdit: () => _startEdit(comment),
+                          onDeleted: () => _onCommentDeleted(comment),
                         ),
                       ),
                   ],
@@ -129,7 +174,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 replyingTo: _replyTo == null
                     ? null
                     : state.userById(_replyTo!.authorId).handle,
-                onCancelReply: () => setState(() => _replyTo = null),
+                isEditing: _editing != null,
+                onCancel: _resetComposer,
                 onSend: _sendComment,
               ),
             ],
@@ -146,7 +192,8 @@ class _CommentComposer extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.replyingTo,
-    required this.onCancelReply,
+    required this.isEditing,
+    required this.onCancel,
     required this.onSend,
   });
 
@@ -155,11 +202,20 @@ class _CommentComposer extends StatelessWidget {
 
   /// Handle of the user being replied to, or null.
   final String? replyingTo;
-  final VoidCallback onCancelReply;
+
+  /// True while one of the user's own comments is being edited.
+  final bool isEditing;
+
+  /// Leaves reply or edit mode.
+  final VoidCallback onCancel;
   final VoidCallback onSend;
 
   @override
   Widget build(BuildContext context) {
+    final String? banner = isEditing
+        ? 'Editing your comment'
+        : (replyingTo == null ? null : 'Replying to $replyingTo');
+
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -174,12 +230,12 @@ class _CommentComposer extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (replyingTo != null)
+          if (banner != null)
             Row(
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    'Replying to $replyingTo',
+                    banner,
                     style: context.text.meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -187,9 +243,9 @@ class _CommentComposer extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.close, size: 18),
-                  tooltip: 'Cancel reply',
+                  tooltip: isEditing ? 'Cancel edit' : 'Cancel reply',
                   visualDensity: VisualDensity.compact,
-                  onPressed: onCancelReply,
+                  onPressed: onCancel,
                 ),
               ],
             ),
@@ -205,9 +261,11 @@ class _CommentComposer extends StatelessWidget {
                   textInputAction: TextInputAction.newline,
                   style: context.text.body,
                   decoration: InputDecoration(
-                    hintText: replyingTo == null
-                        ? 'Write a comment'
-                        : 'Write a reply',
+                    hintText: isEditing
+                        ? 'Edit your comment'
+                        : (replyingTo == null
+                              ? 'Write a comment'
+                              : 'Write a reply'),
                     border: _pillBorder(context.palette.border),
                     enabledBorder: _pillBorder(context.palette.border),
                     focusedBorder: _pillBorder(context.palette.accent),
@@ -233,7 +291,7 @@ class _CommentComposer extends StatelessWidget {
                           shape: const StadiumBorder(),
                         ),
                         onPressed: value.text.trim().isEmpty ? null : onSend,
-                        child: const Text('Send'),
+                        child: Text(isEditing ? 'Save' : 'Send'),
                       );
                     },
               ),
