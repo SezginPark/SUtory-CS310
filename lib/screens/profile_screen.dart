@@ -16,7 +16,8 @@ import '../widgets/responsive_center.dart';
 import '../widgets/user_avatar.dart';
 
 /// Wireframe 9 - Profile. The user's info and karma, with tabs for their
-/// own posts and comments, and a Log out link. Shown inside the main shell.
+/// own posts and comments. Log out lives in Settings (gear icon in the app
+/// bar). Shown inside the main shell.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -27,11 +28,6 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   /// 0 = Posts, 1 = Comments.
   int _tab = 0;
-
-  void _logOut() {
-    AppStateScope.read(context).selectTab(0);
-    AppRoutes.logOut(context);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,16 +97,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
           ],
-          const SizedBox(height: AppSpacing.sm),
-          Center(
-            child: TextButton(
-              onPressed: _logOut,
-              child: const Text(
-                'Log out',
-                style: TextStyle(decoration: TextDecoration.underline),
-              ),
-            ),
-          ),
         ],
       ),
     );

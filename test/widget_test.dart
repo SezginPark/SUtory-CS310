@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/widgets/post_card.dart';
 
@@ -52,6 +53,10 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  // Settings are saved with shared_preferences, which needs a fake
+  // storage in tests.
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
   testWidgets('login shows inline errors, then opens the Home Feed', (
     WidgetTester tester,
   ) async {
@@ -119,8 +124,44 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     expect(find.text('@night_owl'), findsOneWidget);
-    await scrollTo(tester, find.text('Log out'));
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
     expect(find.text('Log out'), findsOneWidget);
+  });
+
+  testWidgets('settings switch between light and dark theme', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    ThemeMode themeMode() {
+      return tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode!;
+    }
+
+    expect(themeMode(), ThemeMode.system);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(themeMode(), ThemeMode.dark);
+    expect(Theme.of(tester.element(find.text('Theme'))).brightness,
+        Brightness.dark);
+
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(themeMode(), ThemeMode.light);
+    expect(Theme.of(tester.element(find.text('Theme'))).brightness,
+        Brightness.light);
+
+    // Log out from Settings goes back to the login screen.
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log In'), findsOneWidget);
   });
 
   testWidgets('create post: inline errors, confirmation, new card on Home', (
@@ -261,6 +302,14 @@ void main() {
       await tapVisible(tester, find.text('Delete').first);
       expect(find.text('Delete post?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Settings in both themes.
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
     });
   }

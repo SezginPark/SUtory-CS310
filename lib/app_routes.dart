@@ -5,6 +5,7 @@ import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_form_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/signup_screen.dart';
 
 /// All navigation of the app in one place.
@@ -63,6 +64,15 @@ class AppRoutes {
             editPostId: editPostId,
           );
         },
+      ),
+    );
+  }
+
+  /// Gear icon on the Profile tab -> Settings.
+  static Future<void> openSettings(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const SettingsScreen(),
       ),
     );
   }

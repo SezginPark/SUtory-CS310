@@ -3,12 +3,17 @@ import 'package:flutter/material.dart';
 import 'app_routes.dart';
 import 'state/app_state.dart';
 import 'state/app_state_scope.dart';
+import 'state/settings_controller.dart';
+import 'state/settings_scope.dart';
 import 'theme/app_theme.dart';
 
-/// Root widget of SUtory. It owns the shared [AppState] and exposes it to
-/// every screen through [AppStateScope].
+/// Root widget of SUtory. It owns the shared [AppState] and the user's
+/// [SettingsController] and exposes them to every screen.
 class SutoryApp extends StatefulWidget {
-  const SutoryApp({super.key});
+  const SutoryApp({super.key, this.settings});
+
+  /// Settings loaded in `main`. Tests leave it out and get the defaults.
+  final SettingsController? settings;
 
   @override
   State<SutoryApp> createState() => _SutoryAppState();
@@ -16,26 +21,37 @@ class SutoryApp extends StatefulWidget {
 
 class _SutoryAppState extends State<SutoryApp> {
   final AppState _appState = AppState();
+  late final SettingsController _settings =
+      widget.settings ?? SettingsController();
 
   @override
   void dispose() {
     _appState.dispose();
+    _settings.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppStateScope(
-      notifier: _appState,
-      child: MaterialApp(
-        title: 'SUtory',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        // Follows the light / dark setting of the phone.
-        themeMode: ThemeMode.system,
-        initialRoute: AppRoutes.login,
-        routes: AppRoutes.routes,
+    return SettingsScope(
+      notifier: _settings,
+      child: AppStateScope(
+        notifier: _appState,
+        // Only the theme mode rebuilds MaterialApp, not every state change.
+        child: ListenableBuilder(
+          listenable: _settings,
+          builder: (BuildContext context, Widget? child) {
+            return MaterialApp(
+              title: 'SUtory',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: _settings.themeMode,
+              initialRoute: AppRoutes.login,
+              routes: AppRoutes.routes,
+            );
+          },
+        ),
       ),
     );
   }

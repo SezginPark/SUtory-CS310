@@ -24,6 +24,14 @@ class MainShell extends StatelessWidget {
       appBar: AppBar(
         title: Text(AppBottomNav.titles[index]),
         automaticallyImplyLeading: false,
+        actions: <Widget>[
+          if (index == 3)
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: 'Settings',
+              onPressed: () => AppRoutes.openSettings(context),
+            ),
+        ],
       ),
       // IndexedStack keeps every tab alive, so scroll position and the
       // search text are not lost when switching tabs.
