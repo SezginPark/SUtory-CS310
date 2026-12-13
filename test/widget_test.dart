@@ -283,6 +283,34 @@ void main() {
     expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
   });
 
+  testWidgets('author can mark a post sold and reopen it', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+
+    final Finder textbook = find.widgetWithText(
+      PostCard,
+      'Selling my CS201 textbook',
+    );
+    expect(
+      find.descendant(of: textbook, matching: find.byType(SolvedBadge)),
+      findsNothing,
+    );
+
+    await tapVisible(tester, find.text('Mark sold'));
+    expect(
+      find.descendant(of: textbook, matching: find.text('Sold')),
+      findsOneWidget,
+    );
+
+    await tapVisible(tester, find.text('Reopen'));
+    expect(find.text('Sold'), findsNothing);
+    expect(find.text('Mark sold'), findsOneWidget);
+  });
+
   testWidgets('delete asks for confirmation and removes the card', (
     WidgetTester tester,
   ) async {

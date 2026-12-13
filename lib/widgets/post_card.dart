@@ -18,7 +18,8 @@ import 'vote_control.dart';
 /// content, optional network image and the action row.
 ///
 /// The action row shows **Report** on other users' posts and **Delete**
-/// on the current user's own posts. The same card is reused on the Home
+/// on the current user's own posts. Own posts with a tag such as Question
+/// or For sale can also be marked solved / sold / found there. The same card is reused on the Home
 /// Feed, Community Page, Search, Profile and Post Detail screens.
 class PostCard extends StatelessWidget {
   const PostCard({
@@ -136,6 +137,13 @@ class PostCard extends StatelessWidget {
                           Formatters.commentCount(commentCount),
                           style: context.text.meta,
                         ),
+                        if (isOwn && (post.tag?.canBeSolved ?? false))
+                          _CardAction(
+                            label: post.isSolved
+                                ? 'Reopen'
+                                : 'Mark ${post.tag!.solvedLabel!.toLowerCase()}',
+                            onTap: () => state.toggleSolved(post.id),
+                          ),
                         if (isOwn && onEdit != null)
                           _CardAction(label: 'Edit', onTap: onEdit!),
                         if (isOwn)
