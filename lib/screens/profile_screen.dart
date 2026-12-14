@@ -16,8 +16,8 @@ import '../widgets/segmented_control.dart';
 import '../widgets/user_avatar.dart';
 
 /// Wireframe 9 - Profile. The user's info and karma, with tabs for their
-/// own posts and comments. Log out lives in Settings (gear icon in the app
-/// bar). Shown inside the main shell.
+/// own posts, their comments and the posts they saved. Log out lives in
+/// Settings (gear icon in the app bar). Shown inside the main shell.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -26,7 +26,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  /// 0 = Posts, 1 = Comments.
+  /// 0 = Posts, 1 = Comments, 2 = Saved.
   int _tab = 0;
 
   @override
@@ -35,6 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final AppUser user = state.currentUser;
     final List<Post> posts = state.myPosts;
     final List<Comment> comments = state.myComments;
+    final List<Post> saved = state.savedPosts;
 
     return ResponsiveCenter(
       child: ListView(
@@ -77,6 +78,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: 'Comments',
                 icon: Icons.chat_bubble_outline_rounded,
               ),
+              SegmentOption<int>(
+                value: 2,
+                label: 'Saved',
+                icon: Icons.bookmark_border_rounded,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -86,15 +92,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: Icons.article_outlined,
                 message: 'You have not posted anything yet.',
               ),
-            for (final Post post in posts)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: PostCard(
-                  key: ValueKey<String>(post.id),
-                  post: post,
-                  onTap: () => AppRoutes.openPost(context, post.id),
-                ),
+            for (final Post post in posts) _postCard(context, post),
+          ] else if (_tab == 2) ...<Widget>[
+            if (saved.isEmpty)
+              const EmptyState(
+                icon: Icons.bookmark_border_rounded,
+                message: 'Tap the bookmark on a post to save it for later.',
               ),
+            for (final Post post in saved) _postCard(context, post),
           ] else ...<Widget>[
             if (comments.isEmpty)
               const EmptyState(
@@ -113,6 +118,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _postCard(BuildContext context, Post post) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: PostCard(
+        key: ValueKey<String>(post.id),
+        post: post,
+        onTap: () => AppRoutes.openPost(context, post.id),
       ),
     );
   }

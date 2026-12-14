@@ -421,6 +421,42 @@ void main() {
     expect(find.text('Mark sold'), findsOneWidget);
   });
 
+  testWidgets('saved posts show up on the profile', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder concert = find.widgetWithText(
+      PostCard,
+      'Free concert tonight?',
+    );
+    await tester.tap(
+      find.descendant(of: concert, matching: find.byTooltip('Save')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saved to your profile'), findsOneWidget);
+    expect(
+      find.descendant(of: concert, matching: find.byTooltip('Unsave')),
+      findsOneWidget,
+    );
+    // Let the snack bar go away before using the bottom bar.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, profileTab('Saved'));
+    expect(find.text('Free concert tonight?'), findsOneWidget);
+
+    await tapVisible(tester, find.byTooltip('Unsave'));
+    expect(find.text('Free concert tonight?'), findsNothing);
+    expect(
+      find.text('Tap the bookmark on a post to save it for later.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('delete asks for confirmation and removes the card', (
     WidgetTester tester,
   ) async {
@@ -532,6 +568,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
       await tapVisible(tester, profileTab('Comments'));
+      await tapVisible(tester, profileTab('Saved'));
       await tapVisible(tester, profileTab('Posts'));
       await tapVisible(tester, find.text('Delete').first);
       expect(find.text('Delete post?'), findsOneWidget);
