@@ -71,6 +71,31 @@ class Validators {
     return null;
   }
 
+  static String? eventTitle(String? value) {
+    final String text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Title is required';
+    if (text.length < 3) return 'Title must be at least 3 characters';
+    if (text.length > 60) return 'Title must be at most 60 characters';
+    return null;
+  }
+
+  static String? eventPlace(String? value) {
+    final String text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Place is required';
+    if (text.length > 40) return 'Place must be at most 40 characters';
+    return null;
+  }
+
+  /// Date and time of a new event. [startsAt] is null until both are
+  /// picked.
+  static String? eventTime(DateTime? startsAt, {DateTime? now}) {
+    if (startsAt == null) return 'Pick a date and time';
+    if (!startsAt.isAfter(now ?? DateTime.now())) {
+      return 'The event must be in the future';
+    }
+    return null;
+  }
+
   static String? postContent(String? value) {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Content is required';

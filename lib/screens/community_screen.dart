@@ -117,20 +117,33 @@ class _CommunityScreenState extends State<CommunityScreen> {
           ),
         ),
       ),
-      floatingActionButton: showEvents
-          ? null
-          : FloatingActionButton(
-              heroTag: 'community-new-post',
-              tooltip: 'New post in ${community.displayName}',
-              onPressed: () {
-                AppRoutes.openPostForm(context, communityId: community.id);
-              },
-              child: const Icon(Icons.add),
-            ),
+      floatingActionButton: _fab(state, community, showEvents),
       bottomNavigationBar: AppBottomNav(
         currentIndex: AppBottomNav.communitiesTab,
         onTap: _onTabTapped,
       ),
+    );
+  }
+
+  /// "+" for a new post, or for a new event on the Events tab. Only admins
+  /// can add events, so other members see no button there.
+  Widget? _fab(AppState state, Community community, bool showEvents) {
+    if (!showEvents) {
+      return FloatingActionButton(
+        heroTag: 'community-new-post',
+        tooltip: 'New post in ${community.displayName}',
+        onPressed: () {
+          AppRoutes.openPostForm(context, communityId: community.id);
+        },
+        child: const Icon(Icons.add),
+      );
+    }
+    if (!state.isAdminOf(community.id)) return null;
+    return FloatingActionButton(
+      heroTag: 'community-new-event',
+      tooltip: 'New event',
+      onPressed: () => AppRoutes.openEventForm(context, community.id),
+      child: const Icon(Icons.add),
     );
   }
 

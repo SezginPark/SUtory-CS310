@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/community_screen.dart';
+import 'screens/event_form_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/post_detail_screen.dart';
@@ -63,6 +64,17 @@ class AppRoutes {
             initialCommunityId: communityId,
             editPostId: editPostId,
           );
+        },
+      ),
+    );
+  }
+
+  /// "+" on the Events tab of a club -> New Event (admins only).
+  static Future<void> openEventForm(BuildContext context, String communityId) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return EventFormScreen(communityId: communityId);
         },
       ),
     );

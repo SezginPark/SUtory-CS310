@@ -243,7 +243,6 @@ void main() {
     await tapVisible(tester, clubTab('Events'));
     expect(find.text('Intro to Arduino workshop'), findsOneWidget);
     expect(find.text('23 going'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
 
     await tapVisible(tester, find.text("I'm going").first);
     expect(find.text('Going'), findsOneWidget);
@@ -254,7 +253,62 @@ void main() {
 
     await tapVisible(tester, clubTab('Posts'));
     expect(find.text('Intro to Arduino workshop'), findsNothing);
+  });
+
+  testWidgets('club admins can create an event', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Robotics Club'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, clubTab('Events'));
+
+    await tester.tap(find.byTooltip('New event'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Event'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Create event'));
+    expect(find.text('Title is required'), findsOneWidget);
+    expect(find.text('Place is required'), findsOneWidget);
+    expect(find.text('Pick a date and time'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Soldering basics',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'FENS G032');
+    await tapVisible(tester, find.text('Pick a date'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick a date and time'), findsOneWidget);
+    await tapVisible(tester, find.text('Pick a time'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick a date and time'), findsNothing);
+    expect(find.text('18:00'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Create event'));
+    expect(find.text('Event created'), findsOneWidget);
+    expect(find.text('Soldering basics'), findsOneWidget);
+    expect(find.textContaining('FENS G032'), findsOneWidget);
+  });
+
+  testWidgets('members who are not admins cannot add events', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('su/Film Club'));
+    await tester.tap(find.text('su/Film Club'));
+    await tester.pumpAndSettle();
     expect(find.byType(FloatingActionButton), findsOneWidget);
+
+    await tapVisible(tester, clubTab('Events'));
+    expect(find.text('Sci-fi movie night'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
   });
 
   testWidgets('bottom navigation switches between the three tabs', (
@@ -698,6 +752,11 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, clubTab('Events'));
       await tapVisible(tester, find.text("I'm going").first);
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Create event'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
 

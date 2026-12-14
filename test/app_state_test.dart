@@ -238,6 +238,49 @@ void main() {
     });
   });
 
+  group('new events', () {
+    test('admins can add events, others cannot', () {
+      final DateTime later = now.add(const Duration(days: 1));
+      final ClubEvent? added = state.addEvent(
+        communityId: 'c_robotics',
+        title: '  Soldering basics ',
+        place: 'FENS G032',
+        startsAt: later,
+      );
+      expect(added, isNotNull);
+      expect(state.events('c_robotics').first.title, 'Soldering basics');
+      expect(state.events('c_robotics'), hasLength(3));
+
+      expect(
+        state.addEvent(
+          communityId: 'c_film',
+          title: 'Not my club',
+          place: 'FASS',
+          startsAt: later,
+        ),
+        isNull,
+      );
+      expect(state.events('c_film'), hasLength(2));
+    });
+
+    test('event form rules', () {
+      expect(Validators.eventTitle(''), 'Title is required');
+      expect(Validators.eventTitle('ab'), isNotNull);
+      expect(Validators.eventTitle('Robot race'), isNull);
+      expect(Validators.eventPlace('  '), 'Place is required');
+      expect(Validators.eventPlace('FENS L062'), isNull);
+      expect(Validators.eventTime(null), 'Pick a date and time');
+      expect(
+        Validators.eventTime(now.subtract(const Duration(hours: 1)), now: now),
+        'The event must be in the future',
+      );
+      expect(
+        Validators.eventTime(now.add(const Duration(hours: 1)), now: now),
+        isNull,
+      );
+    });
+  });
+
   group('saved posts', () {
     test('nothing is saved at the start', () {
       expect(state.savedPosts, isEmpty);

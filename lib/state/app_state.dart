@@ -144,6 +144,27 @@ class AppState extends ChangeNotifier {
     ]..sort((ClubEvent a, ClubEvent b) => a.startsAt.compareTo(b.startsAt));
   }
 
+  /// Adds an event to a club. Only the club's admins can do this, for
+  /// anyone else nothing happens and null is returned.
+  ClubEvent? addEvent({
+    required String communityId,
+    required String title,
+    required String place,
+    required DateTime startsAt,
+  }) {
+    if (!isAdminOf(communityId)) return null;
+    final ClubEvent event = ClubEvent(
+      id: 'e_new_${_nextId++}',
+      communityId: communityId,
+      title: title.trim(),
+      place: place.trim(),
+      startsAt: startsAt,
+    );
+    _events = <ClubEvent>[..._events, event];
+    notifyListeners();
+    return event;
+  }
+
   /// "I'm going", or takes it back.
   void toggleGoing(String eventId) {
     _events = <ClubEvent>[

@@ -32,6 +32,12 @@ class Formatters {
     return _months[date.month - 1].toUpperCase();
   }
 
+  /// "Wed, Dec 16"
+  static String weekdayDate(DateTime date) {
+    return '${_weekdays[date.weekday - 1]}, '
+        '${_months[date.month - 1]} ${date.day}';
+  }
+
   /// "Wed 18:30"
   static String weekdayTime(DateTime date) {
     final String hour = date.hour.toString().padLeft(2, '0');
