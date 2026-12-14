@@ -8,6 +8,7 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import 'alumni_badge.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
 import 'poll_view.dart';
@@ -95,11 +96,10 @@ class PostCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      meta,
-                      style: context.text.meta,
+                    MetaLineWithBadge(
+                      text: meta,
+                      showBadge: author.isAlumni,
                       maxLines: expanded ? 2 : 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(

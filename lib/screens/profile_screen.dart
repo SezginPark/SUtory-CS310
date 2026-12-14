@@ -9,6 +9,7 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/alumni_badge.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
@@ -55,6 +56,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: context.text.meta,
             textAlign: TextAlign.center,
           ),
+          if (user.isAlumni) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            const Center(child: AlumniBadge(large: true)),
+          ],
           const SizedBox(height: AppSpacing.lg),
           _StatsRow(
             stats: <(String, String)>[

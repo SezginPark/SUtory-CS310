@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/state/settings_controller.dart';
+import 'package:sutory/widgets/alumni_badge.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
@@ -119,6 +120,55 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.byType(PostCard), findsWidgets);
+  });
+
+  testWidgets('signing up with an alumni email adds the badge', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text("Don't have an account? Sign up"));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'class_of_24');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'grad@alumni.sabanciuniv.edu',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), '123456');
+    await tester.enterText(find.byType(TextFormField).at(3), '123456');
+    await tapVisible(tester, find.text('Sign Up'));
+    expect(find.textContaining('Alumni badge'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('@class_of_24'), findsOneWidget);
+    expect(find.byType(AlumniBadge), findsWidgets);
+  });
+
+  testWidgets('posts of alumni show the badge, others do not', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder alumniPost = find.widgetWithText(
+      PostCard,
+      'MATH201 midterm tips',
+    );
+    await scrollTo(tester, alumniPost);
+    expect(
+      find.descendant(of: alumniPost, matching: find.byType(AlumniBadge)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(PostCard, 'CS310 Step 2 questions'),
+        matching: find.byType(AlumniBadge),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('bottom navigation switches between the three tabs', (

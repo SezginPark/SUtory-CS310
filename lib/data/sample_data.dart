@@ -54,7 +54,7 @@ class SampleData {
       AppUser(
         id: 'u_coffee_addict',
         username: 'coffee_addict',
-        email: 'coffee.addict@sabanciuniv.edu',
+        email: 'coffee.addict@alumni.sabanciuniv.edu',
         joinedAt: DateTime(2026, 10, 2),
         karma: 203,
       ),

@@ -7,6 +7,7 @@ import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
+import 'alumni_badge.dart';
 import 'dialogs/delete_comment_dialog.dart';
 import 'vote_control.dart';
 
@@ -74,11 +75,9 @@ class CommentTile extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                 ],
                 Expanded(
-                  child: Text(
-                    meta,
-                    style: context.text.meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: MetaLineWithBadge(
+                    text: meta,
+                    showBadge: author.isAlumni,
                   ),
                 ),
               ],
