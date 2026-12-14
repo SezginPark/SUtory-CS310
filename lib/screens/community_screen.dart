@@ -12,6 +12,7 @@ import '../utils/formatters.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/join_button.dart';
+import '../widgets/official_badge.dart';
 import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
@@ -84,6 +85,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ),
                   child: _CommunityHeader(
                     community: community,
+                    isAdmin: state.isAdminOf(community.id),
                     onJoinPressed: () => state.toggleJoin(community.id),
                   ),
                 );
@@ -137,14 +139,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
 }
 
 /// Card at the top of the community page: name, description, member count
-/// and the Join / Joined button.
+/// and the Join / Joined button. Official clubs show a verified check and
+/// their admins see an Admin label.
 class _CommunityHeader extends StatelessWidget {
   const _CommunityHeader({
     required this.community,
+    required this.isAdmin,
     required this.onJoinPressed,
   });
 
   final Community community;
+  final bool isAdmin;
   final VoidCallback onJoinPressed;
 
   @override
@@ -155,7 +160,30 @@ class _CommunityHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(community.displayName, style: context.text.heading),
+            Row(
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    community.displayName,
+                    style: context.text.heading,
+                  ),
+                ),
+                if (community.isOfficial) ...<Widget>[
+                  const SizedBox(width: 6),
+                  const OfficialBadge(size: 20),
+                ],
+              ],
+            ),
+            if (community.isOfficial) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(
+                'Official club',
+                style: context.text.meta.copyWith(
+                  color: context.palette.accent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xs),
             Text(
               '${community.description} · '
@@ -163,10 +191,39 @@ class _CommunityHeader extends StatelessWidget {
               style: context.text.meta,
             ),
             const SizedBox(height: AppSpacing.sm),
-            JoinButton(isJoined: community.isJoined, onPressed: onJoinPressed),
+            Row(
+              children: <Widget>[
+                JoinButton(
+                  isJoined: community.isJoined,
+                  onPressed: onJoinPressed,
+                ),
+                if (isAdmin) ...<Widget>[
+                  const SizedBox(width: AppSpacing.sm),
+                  const _AdminLabel(),
+                ],
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "You're an admin" label next to the Join button.
+class _AdminLabel extends StatelessWidget {
+  const _AdminLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(Icons.shield_outlined, size: 16, color: p.textSecondary),
+        const SizedBox(width: 4),
+        Text("You're an admin", style: context.text.meta),
+      ],
     );
   }
 }

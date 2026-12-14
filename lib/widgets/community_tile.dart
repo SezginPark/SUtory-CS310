@@ -5,6 +5,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'join_button.dart';
+import 'official_badge.dart';
 import 'user_avatar.dart';
 
 /// One community row: avatar, name, member count and a Join button.
@@ -40,11 +41,21 @@ class CommunityTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    community.displayName,
-                    style: context.text.cardTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          community.displayName,
+                          style: context.text.cardTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (community.isOfficial) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const OfficialBadge(),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(

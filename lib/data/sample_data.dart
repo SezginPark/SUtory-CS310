@@ -109,6 +109,23 @@ class SampleData {
         description: 'Buy and sell second-hand items with other students',
         memberCount: 780,
       ),
+      Community(
+        id: 'c_robotics',
+        name: 'Robotics Club',
+        description: 'Build robots, join competitions and learn together',
+        memberCount: 260,
+        isJoined: true,
+        isOfficial: true,
+        adminIds: <String>[currentUserId, 'u_dormlord'],
+      ),
+      Community(
+        id: 'c_film',
+        name: 'Film Club',
+        description: 'Weekly screenings and film talks on campus',
+        memberCount: 340,
+        isOfficial: true,
+        adminIds: <String>['u_tea_enjoyer'],
+      ),
     ];
   }
 

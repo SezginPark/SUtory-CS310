@@ -110,6 +110,12 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Whether the current user runs the community.
+  bool isAdminOf(String communityId) {
+    return communityById(communityId)?.isAdmin(SampleData.currentUserId) ??
+        false;
+  }
+
   /// Joins the community, or leaves it if the user already joined.
   void toggleJoin(String communityId) {
     _communities = <Community>[

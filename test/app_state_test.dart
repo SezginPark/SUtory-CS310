@@ -307,6 +307,18 @@ void main() {
       expect(state.communityById('c_events')!.memberCount, 910);
     });
 
+    test('official clubs have admins and keep them when joined', () {
+      expect(state.communityById('c_robotics')!.isOfficial, isTrue);
+      expect(state.communityById('c_courses')!.isOfficial, isFalse);
+      expect(state.isAdminOf('c_robotics'), isTrue);
+      expect(state.isAdminOf('c_film'), isFalse);
+      expect(state.isAdminOf('c_courses'), isFalse);
+
+      state.toggleJoin('c_film');
+      expect(state.communityById('c_film')!.isOfficial, isTrue);
+      expect(state.communityById('c_film')!.isAdmin('u_tea_enjoyer'), isTrue);
+    });
+
     test('search matches title, community and author', () {
       expect(state.searchPosts('calculator'), hasLength(1));
       expect(state.searchPosts('MARKETPLACE'), hasLength(2));
@@ -317,7 +329,7 @@ void main() {
 
     test('an empty query returns everything', () {
       expect(state.searchPosts(''), hasLength(9));
-      expect(state.searchCommunities('  '), hasLength(5));
+      expect(state.searchCommunities('  '), hasLength(7));
     });
   });
 

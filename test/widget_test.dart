@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
+import 'package:sutory/widgets/official_badge.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
@@ -169,6 +170,29 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('official clubs show a check and admins see a label', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('su/Film Club'));
+    expect(find.byType(OfficialBadge), findsNWidgets(2));
+
+    await tester.tap(find.text('su/Robotics Club'));
+    await tester.pumpAndSettle();
+    expect(find.text('Official club'), findsOneWidget);
+    expect(find.text("You're an admin"), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('su/Film Club'));
+    await tester.pumpAndSettle();
+    expect(find.text('Official club'), findsOneWidget);
+    expect(find.text("You're an admin"), findsNothing);
   });
 
   testWidgets('bottom navigation switches between the three tabs', (
