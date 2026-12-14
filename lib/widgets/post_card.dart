@@ -20,8 +20,10 @@ import 'vote_control.dart';
 ///
 /// The action row shows **Report** on other users' posts and **Delete**
 /// on the current user's own posts. Own posts with a tag such as Question
-/// or For sale can also be marked solved / sold / found there. The same card is reused on the Home
-/// Feed, Community Page, Search, Profile and Post Detail screens.
+/// or For sale can also be marked solved / sold / found there. The bookmark
+/// on the right saves the post to the Saved tab of the profile. The same
+/// card is reused on the Home Feed, Community Page, Search, Profile and
+/// Post Detail screens.
 class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
@@ -62,7 +64,6 @@ class PostCard extends StatelessWidget {
     final AppUser author = state.userById(post.authorId);
     final Community? community = state.communityById(post.communityId);
     final bool isOwn = state.isOwnPost(post);
-    final int commentCount = state.commentCount(post.id);
 
     final String meta = <String>[
       if (showCommunity && community != null) community.displayName,
@@ -140,32 +141,14 @@ class PostCard extends StatelessWidget {
                       PostImage(url: post.imageUrl!),
                     ],
                     const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          Formatters.commentCount(commentCount),
-                          style: context.text.meta,
+                        Expanded(child: _actions(context, state, isOwn)),
+                        _SaveButton(
+                          isSaved: state.isSaved(post.id),
+                          onPressed: () => _toggleSaved(context, state),
                         ),
-                        if (isOwn && (post.tag?.canBeSolved ?? false))
-                          _CardAction(
-                            label: post.isSolved
-                                ? 'Reopen'
-                                : 'Mark ${post.tag!.solvedLabel!.toLowerCase()}',
-                            onTap: () => state.toggleSolved(post.id),
-                          ),
-                        if (isOwn && onEdit != null)
-                          _CardAction(label: 'Edit', onTap: onEdit!),
-                        if (isOwn)
-                          _CardAction(
-                            label: 'Delete',
-                            onTap: () => _delete(context),
-                          )
-                        else
-                          _CardAction(
-                            label: 'Report',
-                            onTap: () => showReportDialog(context),
-                          ),
                       ],
                     ),
                   ],
@@ -174,6 +157,64 @@ class PostCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _toggleSaved(BuildContext context, AppState state) {
+    final bool saving = !state.isSaved(post.id);
+    state.toggleSaved(post.id);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(saving ? 'Saved to your profile' : 'Removed from saved'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Comment count followed by the text actions.
+  Widget _actions(BuildContext context, AppState state, bool isOwn) {
+    final int commentCount = state.commentCount(post.id);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text(Formatters.commentCount(commentCount), style: context.text.meta),
+        if (isOwn && (post.tag?.canBeSolved ?? false))
+          _CardAction(
+            label: post.isSolved
+                ? 'Reopen'
+                : 'Mark ${post.tag!.solvedLabel!.toLowerCase()}',
+            onTap: () => state.toggleSolved(post.id),
+          ),
+        if (isOwn && onEdit != null) _CardAction(label: 'Edit', onTap: onEdit!),
+        if (isOwn)
+          _CardAction(label: 'Delete', onTap: () => _delete(context))
+        else
+          _CardAction(label: 'Report', onTap: () => showReportDialog(context)),
+      ],
+    );
+  }
+}
+
+/// Bookmark at the end of the action row. Filled when the post is saved.
+class _SaveButton extends StatelessWidget {
+  const _SaveButton({required this.isSaved, required this.onPressed});
+
+  final bool isSaved;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: isSaved ? 'Unsave' : 'Save',
+      visualDensity: VisualDensity.compact,
+      iconSize: 20,
+      onPressed: onPressed,
+      icon: Icon(
+        isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+        color: isSaved ? context.palette.accent : context.palette.textSecondary,
       ),
     );
   }
