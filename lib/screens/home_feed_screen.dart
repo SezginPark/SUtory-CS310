@@ -11,9 +11,10 @@ import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
 
-/// Wireframe 3 - Home Feed. Posts from all communities as cards. The bar
-/// on top sorts them (New / Vote Count) and filters them by tag. Shown
-/// inside the main shell.
+/// Wireframe 3 - Home Feed. Posts as cards, by default only from the
+/// communities the user joined plus the user's own posts. The bar on top
+/// switches to all communities, sorts the posts (New / Vote Count) and
+/// filters them by tag. Shown inside the main shell.
 class HomeFeedScreen extends StatefulWidget {
   const HomeFeedScreen({super.key});
 
@@ -22,13 +23,27 @@ class HomeFeedScreen extends StatefulWidget {
 }
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
+  FeedScope _scope = FeedScope.joined;
   PostSort _sort = PostSort.newest;
   PostTag? _tag;
+
+  String get _emptyMessage {
+    if (_tag != null) return 'No posts tagged "${_tag!.label}" yet.';
+    if (_scope == FeedScope.joined) {
+      return 'Nothing here yet. Join communities to see their posts, '
+          'or switch to All communities.';
+    }
+    return 'No posts yet. Tap + to write the first one.';
+  }
 
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
-    final List<Post> posts = state.posts(sort: _sort, tag: _tag);
+    final List<Post> posts = state.homeFeed(
+      scope: _scope,
+      sort: _sort,
+      tag: _tag,
+    );
 
     return ResponsiveCenter(
       child: ListView.separated(
@@ -45,6 +60,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         itemBuilder: (BuildContext context, int index) {
           if (index == 0) {
             return FeedFilterBar(
+              scope: _scope,
+              onScopeChanged: (FeedScope scope) =>
+                  setState(() => _scope = scope),
               sort: _sort,
               onSortChanged: (PostSort sort) => setState(() => _sort = sort),
               tag: _tag,
@@ -54,9 +72,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           if (posts.isEmpty) {
             return EmptyState(
               icon: Icons.forum_outlined,
-              message: _tag == null
-                  ? 'No posts yet. Tap + to write the first one.'
-                  : 'No posts tagged "${_tag!.label}" yet.',
+              message: _emptyMessage,
             );
           }
           final Post post = posts[index - 1];
