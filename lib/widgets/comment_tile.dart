@@ -85,7 +85,10 @@ class CommentTile extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(comment.content, style: context.text.body),
-            Row(
+            // Wrap instead of Row, so Edit and Delete move to a new line
+            // on small phones instead of overflowing.
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 VoteControl(
                   axis: Axis.horizontal,

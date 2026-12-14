@@ -485,16 +485,16 @@ void main() {
       await tester.pumpAndSettle();
       await logIn(tester);
 
-      // Home Feed -> Post Detail -> Report dialog.
+      // Home Feed -> Post Detail -> Report dialog -> comments.
       await tester.tap(find.text('Anyone selling a used calculator?'));
       await tester.pumpAndSettle();
-      await scrollTo(tester, find.textContaining('Comments ('));
-      expect(find.textContaining('Comments ('), findsOneWidget);
       await tapVisible(tester, find.text('Report').first);
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      await scrollTo(tester, find.textContaining('Comments ('));
+      expect(find.textContaining('Comments ('), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
