@@ -18,6 +18,15 @@ enum PostSort {
   final String label;
 }
 
+/// Which posts the Home Feed shows.
+enum FeedScope {
+  joined('Your communities'),
+  all('All communities');
+
+  const FeedScope(this.label);
+  final String label;
+}
+
 /// What the search screen shows.
 enum SearchFilter {
   all('All'),
@@ -200,6 +209,30 @@ class AppState extends ChangeNotifier {
       ...result.where((Post post) => !post.isPinned),
     ];
   }
+
+  /// Posts for the Home Feed. With [FeedScope.joined] only posts from
+  /// communities the user joined are shown, plus the user's own posts, so a
+  /// post the user just shared always lands on their feed.
+  List<Post> homeFeed({
+    FeedScope scope = FeedScope.joined,
+    PostSort sort = PostSort.newest,
+    PostTag? tag,
+  }) {
+    final List<Post> all = posts(sort: sort, tag: tag);
+    if (scope == FeedScope.all) return all;
+    final Set<String> joined = <String>{
+      for (final Community community in _communities)
+        if (community.isJoined) community.id,
+    };
+    return <Post>[
+      for (final Post post in all)
+        if (joined.contains(post.communityId) || isOwnPost(post)) post,
+    ];
+  }
+
+  /// Whether the user joined at least one community.
+  bool get hasJoinedCommunities =>
+      _communities.any((Community community) => community.isJoined);
 
   Post? postById(String id) {
     for (final Post post in _posts) {

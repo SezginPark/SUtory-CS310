@@ -37,6 +37,15 @@ Future<void> logIn(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Switches the Home Feed from the user's communities to all communities,
+/// so posts from communities the user has not joined are shown too.
+Future<void> showAllCommunities(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Feed options'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('All communities').last);
+  await tester.pumpAndSettle();
+}
+
 /// The search box in the app bar of the main shell.
 final Finder searchField = find.widgetWithText(TextField, 'Search SUtory');
 
@@ -129,6 +138,21 @@ void main() {
 
     await logIn(tester);
     expect(find.byType(PostCard), findsWidgets);
+    // The feed starts with the user's communities, so Marketplace posts by
+    // others are not shown.
+    expect(find.text('Anyone selling a used calculator?'), findsNothing);
+  });
+
+  testWidgets('home feed switches between joined and all communities', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    expect(find.text('Your communities'), findsOneWidget);
+    expect(find.text('Free concert tonight?'), findsNothing);
+
+    await showAllCommunities(tester);
+    expect(find.text('All communities'), findsOneWidget);
     expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
   });
 
@@ -581,6 +605,7 @@ void main() {
   testWidgets('feed can be filtered by tag', (WidgetTester tester) async {
     await pumpApp(tester);
     await logIn(tester);
+    await showAllCommunities(tester);
     expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
 
     await tapVisible(tester, find.widgetWithText(ChoicePill, 'For sale'));
@@ -650,6 +675,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await logIn(tester);
+    await showAllCommunities(tester);
 
     final Finder card = find.widgetWithText(
       PostCard,
@@ -713,6 +739,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await logIn(tester);
+    await showAllCommunities(tester);
 
     await tapName(tester, 'su/Marketplace');
     expect(find.byType(CommunityScreen), findsOneWidget);
@@ -732,6 +759,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await logIn(tester);
+    await showAllCommunities(tester);
 
     final Finder concert = find.widgetWithText(
       PostCard,
@@ -826,6 +854,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await logIn(tester);
+      await showAllCommunities(tester);
 
       // Home Feed -> Post Detail -> Report dialog -> comments.
       await openPost(tester, 'Anyone selling a used calculator?');

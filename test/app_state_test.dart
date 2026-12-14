@@ -92,6 +92,49 @@ void main() {
     });
   });
 
+  group('home feed', () {
+    test('shows joined communities and the user\'s own posts', () {
+      final List<Post> feed = state.homeFeed();
+      expect(feed, hasLength(8));
+      final List<String> titles = <String>[
+        for (final Post post in feed) post.title,
+      ];
+      expect(titles, contains('Best CS310 resources?'));
+      // Own post in Marketplace, which the user has not joined.
+      expect(titles, contains('Selling my CS201 textbook'));
+      expect(titles, isNot(contains('Anyone selling a used calculator?')));
+      expect(titles, isNot(contains('Free concert tonight?')));
+    });
+
+    test('all communities shows every post', () {
+      expect(state.homeFeed(scope: FeedScope.all), hasLength(13));
+    });
+
+    test('joining a community adds its posts to the feed', () {
+      state.toggleJoin('c_marketplace');
+      final List<Post> feed = state.homeFeed();
+      expect(feed, hasLength(9));
+      expect(
+        feed.map((Post post) => post.title),
+        contains('Anyone selling a used calculator?'),
+      );
+    });
+
+    test('a new post lands on top even in a community not joined', () {
+      final Post created = state.addPost(
+        communityId: 'c_events',
+        title: 'Board game night',
+        content: 'Anyone up for board games on Friday evening?',
+      );
+      expect(state.homeFeed().first.id, created.id);
+    });
+
+    test('the feed keeps the tag filter', () {
+      final List<Post> forSale = state.homeFeed(tag: PostTag.forSale);
+      expect(forSale.single.title, 'Selling my CS201 textbook');
+    });
+  });
+
   group('tags', () {
     test('posts can be filtered by tag', () {
       final List<Post> forSale = state.posts(tag: PostTag.forSale);

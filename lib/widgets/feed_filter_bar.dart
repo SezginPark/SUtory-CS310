@@ -9,7 +9,9 @@ import 'pill_tabs.dart';
 
 /// The row above a feed: the sort chip, then one chip per tag to show only
 /// questions, items for sale and so on. Scrolls sideways on small phones.
-/// Used on the Home Feed and on the Community Page.
+/// Used on the Home Feed and on the Community Page. The Home Feed also
+/// passes [scope] to show a chip that switches between the user's
+/// communities and all communities.
 class FeedFilterBar extends StatelessWidget {
   const FeedFilterBar({
     super.key,
@@ -17,6 +19,8 @@ class FeedFilterBar extends StatelessWidget {
     required this.onSortChanged,
     required this.tag,
     required this.onTagChanged,
+    this.scope,
+    this.onScopeChanged,
   });
 
   final PostSort sort;
@@ -25,6 +29,10 @@ class FeedFilterBar extends StatelessWidget {
   /// The selected tag, or null for all posts.
   final PostTag? tag;
   final ValueChanged<PostTag?> onTagChanged;
+
+  /// Which communities the feed shows, or null to hide the scope chip.
+  final FeedScope? scope;
+  final ValueChanged<FeedScope>? onScopeChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +43,19 @@ class FeedFilterBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Row(
         children: <Widget>[
+          if (scope != null && onScopeChanged != null) ...<Widget>[
+            PillDropdown<FeedScope>(
+              label: 'Feed',
+              value: scope!,
+              icon: Icons.dynamic_feed_outlined,
+              options: <FeedScope, String>{
+                for (final FeedScope option in FeedScope.values)
+                  option: option.label,
+              },
+              onSelected: onScopeChanged!,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
           PillDropdown<PostSort>(
             label: 'Sort',
             value: sort,

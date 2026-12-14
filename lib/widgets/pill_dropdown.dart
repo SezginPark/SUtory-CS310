@@ -12,6 +12,7 @@ class PillDropdown<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onSelected,
+    this.icon = Icons.swap_vert_rounded,
   });
 
   /// What the chip chooses, e.g. "Sort". Used for the tooltip.
@@ -21,6 +22,9 @@ class PillDropdown<T> extends StatelessWidget {
   /// Every selectable value with the text shown for it.
   final Map<T, String> options;
   final ValueChanged<T> onSelected;
+
+  /// Small icon in front of the selected option.
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +64,7 @@ class PillDropdown<T> extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              Icons.swap_vert_rounded,
+              icon,
               size: 16,
               color: context.palette.textSecondary,
             ),
