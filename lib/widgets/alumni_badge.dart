@@ -45,37 +45,3 @@ class AlumniBadge extends StatelessWidget {
     );
   }
 }
-
-/// Meta line such as "su/Courses · 2h · @coffee_addict" that ends with an
-/// [AlumniBadge] when [showBadge] is true. A long line is cut before the
-/// badge, so the badge always stays visible.
-class MetaLineWithBadge extends StatelessWidget {
-  const MetaLineWithBadge({
-    super.key,
-    required this.text,
-    required this.showBadge,
-    this.maxLines = 1,
-  });
-
-  final String text;
-  final bool showBadge;
-  final int maxLines;
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget line = Text(
-      text,
-      style: context.text.meta,
-      maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
-    );
-    if (!showBadge) return line;
-    return Row(
-      children: <Widget>[
-        Flexible(child: line),
-        const SizedBox(width: 6),
-        const AlumniBadge(),
-      ],
-    );
-  }
-}

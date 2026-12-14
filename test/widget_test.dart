@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
+import 'package:sutory/screens/community_screen.dart';
+import 'package:sutory/screens/user_profile_screen.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
 import 'package:sutory/widgets/official_badge.dart';
@@ -71,8 +73,22 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
 /// see whether a second tap follows (double tap upvotes), so the test waits
 /// for that too.
 Future<void> openPost(WidgetTester tester, String title) async {
+  await tester.ensureVisible(find.text(title));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(title));
   await tester.pump(kDoubleTapTimeout);
+  await tester.pumpAndSettle();
+}
+
+/// Taps a community or username inside the meta line of a post or
+/// comment. Only that part of the line is a link.
+Future<void> tapName(
+  WidgetTester tester,
+  String name, {
+  bool last = false,
+}) async {
+  final FinderBase<TextRangeContext> ranges = find.textRange.ofSubstring(name);
+  await tester.tapOnText(last ? ranges.last : ranges.first);
   await tester.pumpAndSettle();
 }
 
@@ -654,6 +670,63 @@ void main() {
     expect(find.textContaining('Comments ('), findsOneWidget);
   });
 
+  testWidgets('tapping a username opens their profile', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    await tapName(tester, '@calc_dealer');
+    expect(find.byType(UserProfileScreen), findsOneWidget);
+    expect(find.text('Karma'), findsOneWidget);
+    expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
+    // Other people's saved posts are private.
+    expect(profileTab('Saved'), findsNothing);
+
+    await tapVisible(tester, profileTab('Comments'));
+    expect(
+      find.text('That would work, thank you! I will message you.'),
+      findsOneWidget,
+    );
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(UserProfileScreen), findsNothing);
+  });
+
+  testWidgets('alumni profiles show the badge', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    // From a comment of the alumni user under "CS310 Step 2 questions".
+    await openPost(tester, 'CS310 Step 2 questions');
+    await scrollTo(tester, find.textContaining('@coffee_addict'));
+    await tapName(tester, '@coffee_addict');
+    expect(find.byType(UserProfileScreen), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((Widget w) => w is AlumniBadge && w.large),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('own name opens the Profile tab, community name its page', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    await tapName(tester, 'su/Marketplace');
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openPost(tester, 'Anyone selling a used calculator?');
+    await scrollTo(tester, find.textContaining('@night_owl (you)'));
+    await tapName(tester, '@night_owl (you)');
+    expect(find.byType(UserProfileScreen), findsNothing);
+    expect(profileTab('Saved'), findsOneWidget);
+    expect(find.text('@night_owl'), findsOneWidget);
+  });
+
   testWidgets('saved posts show up on the profile', (
     WidgetTester tester,
   ) async {
@@ -763,6 +836,13 @@ void main() {
       await tester.pumpAndSettle();
       await scrollTo(tester, find.textContaining('Comments ('));
       expect(find.textContaining('Comments ('), findsOneWidget);
+
+      // Comment author -> their profile.
+      await scrollTo(tester, find.textContaining('@calc_dealer').last);
+      await tapName(tester, '@calc_dealer', last: true);
+      await tapVisible(tester, profileTab('Comments'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
 

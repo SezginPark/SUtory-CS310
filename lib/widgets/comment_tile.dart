@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_routes.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../state/app_state.dart';
@@ -7,8 +8,8 @@ import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
-import 'alumni_badge.dart';
 import 'dialogs/delete_comment_dialog.dart';
+import 'meta_line.dart';
 import 'vote_control.dart';
 
 /// One comment under a post. Replies are indented and marked with an arrow.
@@ -42,10 +43,14 @@ class CommentTile extends StatelessWidget {
     final AppState state = AppStateScope.of(context);
     final AppUser author = state.userById(comment.authorId);
     final bool isOwn = state.isOwnComment(comment);
-    final String meta =
-        '${author.handle}${isOwn ? ' (you)' : ''} · '
-        '${Formatters.timeAgo(comment.createdAt)}'
-        '${comment.isEdited ? ' · edited' : ''}';
+    final List<MetaPart> meta = <MetaPart>[
+      MetaPart(
+        '${author.handle}${isOwn ? ' (you)' : ''}',
+        onTap: () => AppRoutes.openUser(context, author.id),
+      ),
+      MetaPart(Formatters.timeAgo(comment.createdAt)),
+      if (comment.isEdited) const MetaPart('edited'),
+    ];
 
     return Padding(
       padding: EdgeInsets.only(left: comment.isReply ? AppSpacing.xl : 0),
@@ -75,9 +80,9 @@ class CommentTile extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                 ],
                 Expanded(
-                  child: MetaLineWithBadge(
-                    text: meta,
-                    showBadge: author.isAlumni,
+                  child: MetaLine(
+                    parts: meta,
+                    showAlumniBadge: author.isAlumni,
                   ),
                 ),
               ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_routes.dart';
 import '../models/app_user.dart';
 import '../models/community.dart';
 import '../models/post.dart';
@@ -8,10 +9,10 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
-import 'alumni_badge.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
 import 'double_tap_upvote.dart';
+import 'meta_line.dart';
 import 'poll_view.dart';
 import 'post_image.dart';
 import 'tag_chip.dart';
@@ -73,11 +74,18 @@ class PostCard extends StatelessWidget {
     final Community? community = state.communityById(post.communityId);
     final bool isOwn = state.isOwnPost(post);
 
-    final String meta = <String>[
-      if (showCommunity && community != null) community.displayName,
-      Formatters.timeAgo(post.createdAt),
-      isOwn ? '${author.handle} (you)' : author.handle,
-    ].join(' · ');
+    final List<MetaPart> meta = <MetaPart>[
+      if (showCommunity && community != null)
+        MetaPart(
+          community.displayName,
+          onTap: () => AppRoutes.openCommunity(context, community.id),
+        ),
+      MetaPart(Formatters.timeAgo(post.createdAt)),
+      MetaPart(
+        isOwn ? '${author.handle} (you)' : author.handle,
+        onTap: () => AppRoutes.openUser(context, author.id),
+      ),
+    ];
 
     return Card(
       child: InkWell(
@@ -104,11 +112,7 @@ class PostCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     if (showPinned && post.isPinned) const _PinnedLabel(),
-                    MetaLineWithBadge(
-                      text: meta,
-                      showBadge: author.isAlumni,
-                      maxLines: expanded ? 2 : 1,
-                    ),
+                    MetaLine(parts: meta, showAlumniBadge: author.isAlumni),
                     const SizedBox(height: AppSpacing.xs),
                     DoubleTapUpvote(
                       onDoubleTap: () => _upvote(state),
