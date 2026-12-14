@@ -11,6 +11,7 @@ import '../utils/formatters.dart';
 import 'alumni_badge.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
+import 'double_tap_upvote.dart';
 import 'poll_view.dart';
 import 'post_image.dart';
 import 'tag_chip.dart';
@@ -22,9 +23,10 @@ import 'vote_control.dart';
 /// The action row shows **Report** on other users' posts and **Delete**
 /// on the current user's own posts. Own posts with a tag such as Question
 /// or For sale can also be marked solved / sold / found there. The bookmark
-/// on the right saves the post to the Saved tab of the profile. The same
-/// card is reused on the Home Feed, Community Page, Search, Profile and
-/// Post Detail screens.
+/// on the right saves the post to the Saved tab of the profile. Double
+/// tapping the text or the image upvotes the post. The same card is reused
+/// on the Home Feed, Community Page, Search, Profile and Post Detail
+/// screens.
 class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
@@ -108,30 +110,38 @@ class PostCard extends StatelessWidget {
                       maxLines: expanded ? 2 : 1,
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      post.title,
-                      style: context.text.cardTitle,
-                      maxLines: expanded ? null : 2,
-                      overflow: expanded ? null : TextOverflow.ellipsis,
-                    ),
-                    if (post.tag != null) ...<Widget>[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+                    DoubleTapUpvote(
+                      onDoubleTap: () => _upvote(state),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          TagChip(tag: post.tag!),
-                          if (post.showsSolved)
-                            SolvedBadge(label: post.tag!.solvedLabel!),
+                          Text(
+                            post.title,
+                            style: context.text.cardTitle,
+                            maxLines: expanded ? null : 2,
+                            overflow: expanded ? null : TextOverflow.ellipsis,
+                          ),
+                          if (post.tag != null) ...<Widget>[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: <Widget>[
+                                TagChip(tag: post.tag!),
+                                if (post.showsSolved)
+                                  SolvedBadge(label: post.tag!.solvedLabel!),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            post.content,
+                            style: context.text.bodyMuted,
+                            maxLines: expanded ? null : 2,
+                            overflow: expanded ? null : TextOverflow.ellipsis,
+                          ),
                         ],
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      post.content,
-                      style: context.text.bodyMuted,
-                      maxLines: expanded ? null : 2,
-                      overflow: expanded ? null : TextOverflow.ellipsis,
                     ),
                     if (post.poll != null) ...<Widget>[
                       const SizedBox(height: AppSpacing.sm),
@@ -144,7 +154,10 @@ class PostCard extends StatelessWidget {
                     ],
                     if (post.hasImage) ...<Widget>[
                       const SizedBox(height: AppSpacing.sm),
-                      PostImage(url: post.imageUrl!),
+                      DoubleTapUpvote(
+                        onDoubleTap: () => _upvote(state),
+                        child: PostImage(url: post.imageUrl!),
+                      ),
                     ],
                     const SizedBox(height: AppSpacing.xs),
                     Row(
@@ -165,6 +178,12 @@ class PostCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Double tap only adds an upvote. It never takes the vote back, the
+  /// arrows are there for that.
+  void _upvote(AppState state) {
+    if (post.userVote != 1) state.votePost(post.id, 1);
   }
 
   void _toggleSaved(BuildContext context, AppState state) {

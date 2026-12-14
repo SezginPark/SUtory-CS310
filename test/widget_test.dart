@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,6 +64,23 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
         )
         .first,
   );
+  await tester.pumpAndSettle();
+}
+
+/// Opens Post Detail by tapping the post's title. The card first waits to
+/// see whether a second tap follows (double tap upvotes), so the test waits
+/// for that too.
+Future<void> openPost(WidgetTester tester, String title) async {
+  await tester.tap(find.text(title));
+  await tester.pump(kDoubleTapTimeout);
+  await tester.pumpAndSettle();
+}
+
+/// Taps [finder] twice quickly.
+Future<void> doubleTap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await tester.pump(const Duration(milliseconds: 80));
+  await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
@@ -611,6 +629,31 @@ void main() {
     expect(find.text('Mark sold'), findsOneWidget);
   });
 
+  testWidgets('double tap upvotes a post and never takes it back', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder card = find.widgetWithText(
+      PostCard,
+      'Anyone selling a used calculator?',
+    );
+    expect(find.descendant(of: card, matching: find.text('12')), findsOne);
+
+    await doubleTap(tester, find.text('Anyone selling a used calculator?'));
+    expect(find.descendant(of: card, matching: find.text('13')), findsOne);
+    // Still on the Home Feed, the double tap did not open the post.
+    expect(searchField, findsOneWidget);
+
+    await doubleTap(tester, find.text('Anyone selling a used calculator?'));
+    expect(find.descendant(of: card, matching: find.text('13')), findsOne);
+
+    // A single tap still opens the post.
+    await openPost(tester, 'Anyone selling a used calculator?');
+    expect(find.textContaining('Comments ('), findsOneWidget);
+  });
+
   testWidgets('saved posts show up on the profile', (
     WidgetTester tester,
   ) async {
@@ -712,8 +755,7 @@ void main() {
       await logIn(tester);
 
       // Home Feed -> Post Detail -> Report dialog -> comments.
-      await tester.tap(find.text('Anyone selling a used calculator?'));
-      await tester.pumpAndSettle();
+      await openPost(tester, 'Anyone selling a used calculator?');
       await tapVisible(tester, find.text('Report').first);
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
