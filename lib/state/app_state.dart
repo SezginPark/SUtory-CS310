@@ -45,6 +45,9 @@ class AppState extends ChangeNotifier {
   late List<Post> _posts;
   late List<Comment> _comments;
 
+  /// Ids of the posts the current user saved, most recently saved first.
+  List<String> _savedPostIds = <String>[];
+
   int _tabIndex = 0;
   int _nextId = 1;
 
@@ -232,11 +235,36 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool isSaved(String postId) => _savedPostIds.contains(postId);
+
+  /// Saves the post for later, or takes it out of the saved list.
+  void toggleSaved(String postId) {
+    _savedPostIds = isSaved(postId)
+        ? <String>[
+            for (final String id in _savedPostIds)
+              if (id != postId) id,
+          ]
+        : <String>[postId, ..._savedPostIds];
+    notifyListeners();
+  }
+
+  /// Posts the current user saved, most recently saved first.
+  List<Post> get savedPosts {
+    return <Post>[
+      for (final String id in _savedPostIds)
+        if (postById(id) case final Post post) post,
+    ];
+  }
+
   /// Removes the post and all of its comments.
   void deletePost(String postId) {
     _posts = <Post>[
       for (final Post post in _posts)
         if (post.id != postId) post,
+    ];
+    _savedPostIds = <String>[
+      for (final String id in _savedPostIds)
+        if (id != postId) id,
     ];
     _comments = <Comment>[
       for (final Comment comment in _comments)

@@ -182,6 +182,34 @@ void main() {
     });
   });
 
+  group('saved posts', () {
+    test('nothing is saved at the start', () {
+      expect(state.savedPosts, isEmpty);
+      expect(state.isSaved('p_concert'), isFalse);
+    });
+
+    test('saving toggles and the last saved post comes first', () {
+      state.toggleSaved('p_concert');
+      state.toggleSaved('p_umbrella');
+      expect(state.isSaved('p_concert'), isTrue);
+      expect(state.savedPosts.map((Post p) => p.id), <String>[
+        'p_umbrella',
+        'p_concert',
+      ]);
+
+      state.toggleSaved('p_concert');
+      expect(state.isSaved('p_concert'), isFalse);
+      expect(state.savedPosts.map((Post p) => p.id), <String>['p_umbrella']);
+    });
+
+    test('a deleted post is no longer saved', () {
+      state.toggleSaved('p_textbook');
+      state.deletePost('p_textbook');
+      expect(state.isSaved('p_textbook'), isFalse);
+      expect(state.savedPosts, isEmpty);
+    });
+  });
+
   group('comments', () {
     test('replies are listed right after their parent comment', () {
       final List<Comment> thread = state.commentsForPost('p_step2');
@@ -262,10 +290,7 @@ void main() {
   group('validators', () {
     test('poll options must be filled and different', () {
       expect(Validators.pollOption('Friday', <String>['Saturday']), isNull);
-      expect(
-        Validators.pollOption('  ', <String>[]),
-        'Option cannot be empty',
-      );
+      expect(Validators.pollOption('  ', <String>[]), 'Option cannot be empty');
       expect(
         Validators.pollOption('Friday ', <String>['friday']),
         'Options must be different',
