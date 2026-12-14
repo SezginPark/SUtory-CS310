@@ -49,6 +49,16 @@ void main() {
       expect(state.postById('p_step2')!.score, 25);
     });
 
+    test('posts and comments can be listed per user', () {
+      expect(state.postsBy('u_calc_dealer').map((Post p) => p.id), <String>[
+        'p_calculator',
+        'p_film_ideas',
+      ]);
+      expect(state.commentsBy('u_coffee_addict'), hasLength(2));
+      expect(state.postsBy('u_nobody'), isEmpty);
+      expect(state.myPosts, state.postsBy('u_night_owl'));
+    });
+
     test('a new post belongs to the current user and is on top', () {
       final Post created = state.addPost(
         communityId: 'c_dorms',

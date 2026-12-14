@@ -8,6 +8,10 @@ import 'screens/post_detail_screen.dart';
 import 'screens/post_form_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/signup_screen.dart';
+import 'screens/user_profile_screen.dart';
+import 'state/app_state.dart';
+import 'state/app_state_scope.dart';
+import 'widgets/app_bottom_nav.dart';
 
 /// All navigation of the app in one place.
 ///
@@ -35,6 +39,22 @@ class AppRoutes {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => PostDetailScreen(postId: postId),
+      ),
+    );
+  }
+
+  /// Username on a post or comment -> that user's profile. The current
+  /// user's own name goes to the Profile tab instead.
+  static Future<void> openUser(BuildContext context, String userId) async {
+    final AppState state = AppStateScope.read(context);
+    if (userId == state.currentUser.id) {
+      state.selectTab(AppBottomNav.profileTab);
+      backToMain(context);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => UserProfileScreen(userId: userId),
       ),
     );
   }

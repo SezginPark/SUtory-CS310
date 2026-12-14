@@ -211,10 +211,13 @@ class AppState extends ChangeNotifier {
   bool isOwnPost(Post post) => post.authorId == SampleData.currentUserId;
 
   /// Posts written by the current user, newest first.
-  List<Post> get myPosts {
+  List<Post> get myPosts => postsBy(SampleData.currentUserId);
+
+  /// Posts written by [userId], newest first. Used on profiles.
+  List<Post> postsBy(String userId) {
     final List<Post> result = <Post>[
       for (final Post post in _posts)
-        if (isOwnPost(post)) post,
+        if (post.authorId == userId) post,
     ];
     _sortPosts(result, PostSort.newest);
     return result;
@@ -392,10 +395,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// Comments written by the current user, newest first.
-  List<Comment> get myComments {
+  List<Comment> get myComments => commentsBy(SampleData.currentUserId);
+
+  /// Comments written by [userId], newest first. Used on profiles.
+  List<Comment> commentsBy(String userId) {
     return <Comment>[
       for (final Comment comment in _comments)
-        if (comment.authorId == SampleData.currentUserId) comment,
+        if (comment.authorId == userId) comment,
     ]..sort((Comment a, Comment b) => b.createdAt.compareTo(a.createdAt));
   }
 
