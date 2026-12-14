@@ -240,6 +240,51 @@ class SampleData {
         ),
       ),
       Post(
+        id: 'p_robotics_welcome',
+        communityId: 'c_robotics',
+        authorId: 'u_dormlord',
+        title: 'Welcome! Read this before the first meeting',
+        content: 'We meet every Wednesday at 18:30 in FENS L062. New members '
+            'are welcome and no experience is needed. Workshops are listed '
+            'in the Events tab.',
+        createdAt: ago(hours: 30),
+        votes: 21,
+        isPinned: true,
+      ),
+      Post(
+        id: 'p_robotics_board',
+        communityId: 'c_robotics',
+        authorId: 'u_lostinlib',
+        title: 'Which board should a beginner buy?',
+        content: 'I want to build a small line follower. Is an Arduino Uno '
+            'enough or should I get an ESP32 right away?',
+        createdAt: ago(hours: 20),
+        votes: 6,
+        tag: PostTag.question,
+      ),
+      Post(
+        id: 'p_film_schedule',
+        communityId: 'c_film',
+        authorId: 'u_tea_enjoyer',
+        title: 'December screening schedule',
+        content: 'Screenings are on Thursdays at 20:00 in the University '
+            'Center cinema hall. Entry is free for members.',
+        createdAt: ago(hours: 28),
+        votes: 17,
+        isPinned: true,
+      ),
+      Post(
+        id: 'p_film_ideas',
+        communityId: 'c_film',
+        authorId: 'u_calc_dealer',
+        title: 'Ideas for the next movie night?',
+        content: 'Something with subtitles that is not longer than two '
+            'hours. Drop your ideas below.',
+        createdAt: ago(hours: 22),
+        votes: 4,
+        tag: PostTag.discussion,
+      ),
+      Post(
         id: 'p_umbrella',
         communityId: 'c_lost_found',
         authorId: 'u_dormlord',

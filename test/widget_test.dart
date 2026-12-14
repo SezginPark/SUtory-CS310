@@ -195,6 +195,37 @@ void main() {
     expect(find.text("You're an admin"), findsNothing);
   });
 
+  testWidgets('club admins can pin and unpin posts', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Robotics Club'));
+    await tester.pumpAndSettle();
+
+    final Finder welcome = find.widgetWithText(
+      PostCard,
+      'Welcome! Read this before the first meeting',
+    );
+    await scrollTo(tester, welcome);
+    expect(
+      find.descendant(of: welcome, matching: find.text('Pinned by admins')),
+      findsOneWidget,
+    );
+
+    await tapVisible(
+      tester,
+      find.descendant(of: welcome, matching: find.text('Unpin')),
+    );
+    expect(find.text('Pinned by admins'), findsNothing);
+    expect(
+      find.descendant(of: welcome, matching: find.text('Pin')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('bottom navigation switches between the three tabs', (
     WidgetTester tester,
   ) async {

@@ -135,6 +135,7 @@ class AppState extends ChangeNotifier {
 
   /// Posts of one community, or of all communities when [communityId] is
   /// null, ordered by [sort]. Pass [tag] to keep only posts with that tag.
+  /// On a community page the pinned posts come first.
   List<Post> posts({
     String? communityId,
     PostSort sort = PostSort.newest,
@@ -147,7 +148,11 @@ class AppState extends ChangeNotifier {
           post,
     ];
     _sortPosts(result, sort);
-    return result;
+    if (communityId == null) return result;
+    return <Post>[
+      ...result.where((Post post) => post.isPinned),
+      ...result.where((Post post) => !post.isPinned),
+    ];
   }
 
   Post? postById(String id) {
@@ -215,6 +220,7 @@ class AppState extends ChangeNotifier {
             tag: tag,
             removeTag: tag == null,
             isSolved: post.isSolved && post.tag == tag,
+            isPinned: post.isPinned && post.communityId == communityId,
           )
         else
           post,
@@ -229,6 +235,21 @@ class AppState extends ChangeNotifier {
       for (final Post post in _posts)
         if (post.id == postId && post.poll != null)
           post.copyWith(poll: post.poll!.choose(index))
+        else
+          post,
+    ];
+    notifyListeners();
+  }
+
+  /// Pins the post to the top of its community page, or unpins it. Only
+  /// admins of the community can do this.
+  void togglePinned(String postId) {
+    final Post? target = postById(postId);
+    if (target == null || !isAdminOf(target.communityId)) return;
+    _posts = <Post>[
+      for (final Post post in _posts)
+        if (post.id == postId)
+          post.copyWith(isPinned: !post.isPinned)
         else
           post,
     ];

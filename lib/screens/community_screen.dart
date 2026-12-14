@@ -115,6 +115,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   key: ValueKey<String>(post.id),
                   post: post,
                   showCommunity: false,
+                  showPinned: true,
                   onTap: () => AppRoutes.openPost(context, post.id),
                 ),
               );

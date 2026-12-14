@@ -17,7 +17,7 @@ void main() {
   group('posts', () {
     test('sample posts are sorted newest first by default', () {
       final List<Post> posts = state.posts();
-      expect(posts, hasLength(9));
+      expect(posts, hasLength(13));
       expect(posts.first.title, 'Anyone selling a used calculator?');
       for (int i = 1; i < posts.length; i++) {
         expect(posts[i - 1].createdAt.isBefore(posts[i].createdAt), isFalse);
@@ -77,7 +77,7 @@ void main() {
       state.deletePost('p_step2');
       expect(state.postById('p_step2'), isNull);
       expect(state.commentCount('p_step2'), 0);
-      expect(state.posts(), hasLength(8));
+      expect(state.posts(), hasLength(12));
     });
   });
 
@@ -86,7 +86,7 @@ void main() {
       final List<Post> forSale = state.posts(tag: PostTag.forSale);
       expect(forSale, hasLength(1));
       expect(forSale.single.title, 'Selling my CS201 textbook');
-      expect(state.posts(tag: PostTag.question), hasLength(3));
+      expect(state.posts(tag: PostTag.question), hasLength(4));
       expect(
         state.posts(communityId: 'c_courses', tag: PostTag.discussion),
         hasLength(1),
@@ -319,6 +319,41 @@ void main() {
       expect(state.communityById('c_film')!.isAdmin('u_tea_enjoyer'), isTrue);
     });
 
+    test('pinned posts come first on the community page only', () {
+      final List<Post> robotics = state.posts(
+        communityId: 'c_robotics',
+        sort: PostSort.newest,
+      );
+      expect(robotics.first.id, 'p_robotics_welcome');
+      expect(robotics.first.isPinned, isTrue);
+      // The pinned post is older, so on Home it is not on top.
+      expect(state.posts().first.isPinned, isFalse);
+    });
+
+    test('only admins can pin and unpin', () {
+      state.togglePinned('p_robotics_board');
+      expect(state.postById('p_robotics_board')!.isPinned, isTrue);
+      state.togglePinned('p_robotics_welcome');
+      expect(state.postById('p_robotics_welcome')!.isPinned, isFalse);
+
+      // Film Club is run by someone else.
+      state.togglePinned('p_film_ideas');
+      expect(state.postById('p_film_ideas')!.isPinned, isFalse);
+      // Normal communities have no admins.
+      state.togglePinned('p_concert');
+      expect(state.postById('p_concert')!.isPinned, isFalse);
+    });
+
+    test('moving a pinned post to another community unpins it', () {
+      state.updatePost(
+        'p_robotics_welcome',
+        communityId: 'c_events',
+        title: 'Welcome! Read this before the first meeting',
+        content: 'We meet every Wednesday at 18:30 in FENS L062.',
+      );
+      expect(state.postById('p_robotics_welcome')!.isPinned, isFalse);
+    });
+
     test('search matches title, community and author', () {
       expect(state.searchPosts('calculator'), hasLength(1));
       expect(state.searchPosts('MARKETPLACE'), hasLength(2));
@@ -328,7 +363,7 @@ void main() {
     });
 
     test('an empty query returns everything', () {
-      expect(state.searchPosts(''), hasLength(9));
+      expect(state.searchPosts(''), hasLength(13));
       expect(state.searchCommunities('  '), hasLength(7));
     });
   });

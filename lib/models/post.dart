@@ -16,6 +16,7 @@ class Post {
     this.tag,
     this.isSolved = false,
     this.poll,
+    this.isPinned = false,
   });
 
   final String id;
@@ -44,6 +45,9 @@ class Post {
   /// Optional poll shown under the content.
   final Poll? poll;
 
+  /// Pinned by an admin, so it stays on top of the community page.
+  final bool isPinned;
+
   /// Number shown between the vote arrows.
   int get score => votes + userVote;
 
@@ -66,6 +70,7 @@ class Post {
     bool removeTag = false,
     bool? isSolved,
     Poll? poll,
+    bool? isPinned,
   }) {
     return Post(
       id: id,
@@ -80,6 +85,7 @@ class Post {
       tag: removeTag ? null : (tag ?? this.tag),
       isSolved: isSolved ?? this.isSolved,
       poll: poll ?? this.poll,
+      isPinned: isPinned ?? this.isPinned,
     );
   }
 }

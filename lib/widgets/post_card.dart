@@ -31,6 +31,7 @@ class PostCard extends StatelessWidget {
     required this.post,
     this.onTap,
     this.showCommunity = true,
+    this.showPinned = false,
     this.expanded = false,
     this.onEdit,
     this.onDeleted,
@@ -43,6 +44,10 @@ class PostCard extends StatelessWidget {
 
   /// Whether the meta line starts with the community name.
   final bool showCommunity;
+
+  /// Whether a pinned post says so above the meta line. Only the community
+  /// page sets this, because pinned posts are on top only there.
+  final bool showPinned;
 
   /// When true the whole content is shown (Post Detail). Otherwise the
   /// content is cut after two lines.
@@ -96,6 +101,7 @@ class PostCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    if (showPinned && post.isPinned) const _PinnedLabel(),
                     MetaLineWithBadge(
                       text: meta,
                       showBadge: author.isAlumni,
@@ -188,12 +194,43 @@ class PostCard extends StatelessWidget {
                 : 'Mark ${post.tag!.solvedLabel!.toLowerCase()}',
             onTap: () => state.toggleSolved(post.id),
           ),
+        if (state.isAdminOf(post.communityId))
+          _CardAction(
+            label: post.isPinned ? 'Unpin' : 'Pin',
+            onTap: () => state.togglePinned(post.id),
+          ),
         if (isOwn && onEdit != null) _CardAction(label: 'Edit', onTap: onEdit!),
         if (isOwn)
           _CardAction(label: 'Delete', onTap: () => _delete(context))
         else
           _CardAction(label: 'Report', onTap: () => showReportDialog(context)),
       ],
+    );
+  }
+}
+
+/// "Pinned by admins" line at the top of a pinned post.
+class _PinnedLabel extends StatelessWidget {
+  const _PinnedLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = context.palette.success;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.push_pin_rounded, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            'Pinned by admins',
+            style: context.text.meta.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
