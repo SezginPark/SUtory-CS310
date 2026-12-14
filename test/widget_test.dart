@@ -43,6 +43,12 @@ Finder profileTab(String label) => find.descendant(
   matching: find.text(label),
 );
 
+/// A segment of the Posts / Events switch on an official club's page.
+Finder clubTab(String label) => find.descendant(
+  of: find.byWidgetPredicate((Widget w) => w is SegmentedControl),
+  matching: find.text(label),
+);
+
 /// Scrolls the visible list until [finder] is built and on screen. Lists
 /// build their items lazily, so widgets below the fold cannot be found
 /// before scrolling.
@@ -224,6 +230,31 @@ void main() {
       find.descendant(of: welcome, matching: find.text('Pin')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('official clubs list their events', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Robotics Club'));
+    await tester.pumpAndSettle();
+
+    await tapVisible(tester, clubTab('Events'));
+    expect(find.text('Intro to Arduino workshop'), findsOneWidget);
+    expect(find.text('23 going'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tapVisible(tester, find.text("I'm going").first);
+    expect(find.text('Going'), findsOneWidget);
+    expect(find.text('24 going'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Going'));
+    expect(find.text('23 going'), findsOneWidget);
+
+    await tapVisible(tester, clubTab('Posts'));
+    expect(find.text('Intro to Arduino workshop'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
   testWidgets('bottom navigation switches between the three tabs', (
@@ -658,6 +689,15 @@ void main() {
         find.text('Course questions and discussions · 1.2k members'),
         findsOneWidget,
       );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Official club -> Events tab.
+      await scrollTo(tester, find.text('su/Robotics Club'));
+      await tester.tap(find.text('su/Robotics Club'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, clubTab('Events'));
+      await tapVisible(tester, find.text("I'm going").first);
       await tester.pageBack();
       await tester.pumpAndSettle();
 

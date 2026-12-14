@@ -17,6 +17,28 @@ class Formatters {
     'Dec',
   ];
 
+  static const List<String> _weekdays = <String>[
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  /// "DEC" for the date box of an event.
+  static String monthShort(DateTime date) {
+    return _months[date.month - 1].toUpperCase();
+  }
+
+  /// "Wed 18:30"
+  static String weekdayTime(DateTime date) {
+    final String hour = date.hour.toString().padLeft(2, '0');
+    final String minute = date.minute.toString().padLeft(2, '0');
+    return '${_weekdays[date.weekday - 1]} $hour:$minute';
+  }
+
   /// "now", "40m", "3h", "2d" ...
   static String timeAgo(DateTime time, {DateTime? now}) {
     final Duration diff = (now ?? DateTime.now()).difference(time);

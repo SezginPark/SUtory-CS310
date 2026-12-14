@@ -1,4 +1,5 @@
 import '../models/app_user.dart';
+import '../models/club_event.dart';
 import '../models/comment.dart';
 import '../models/community.dart';
 import '../models/poll.dart';
@@ -402,6 +403,48 @@ class SampleData {
         createdAt: ago(hours: 4, minutes: 30),
         parentId: 'cm_10',
         votes: 3,
+      ),
+    ];
+  }
+
+  /// Upcoming events of the official clubs, a few days after [now].
+  static List<ClubEvent> events(DateTime now) {
+    DateTime inDays(int days, int hour, [int minute = 0]) {
+      return DateTime(now.year, now.month, now.day + days, hour, minute);
+    }
+
+    return <ClubEvent>[
+      ClubEvent(
+        id: 'e_arduino',
+        communityId: 'c_robotics',
+        title: 'Intro to Arduino workshop',
+        place: 'FENS L062',
+        startsAt: inDays(2, 18, 30),
+        goingCount: 23,
+      ),
+      ClubEvent(
+        id: 'e_race',
+        communityId: 'c_robotics',
+        title: 'Line follower race',
+        place: 'FENS atrium',
+        startsAt: inDays(9, 14),
+        goingCount: 41,
+      ),
+      ClubEvent(
+        id: 'e_scifi',
+        communityId: 'c_film',
+        title: 'Sci-fi movie night',
+        place: 'University Center cinema',
+        startsAt: inDays(3, 20),
+        goingCount: 57,
+      ),
+      ClubEvent(
+        id: 'e_short_film',
+        communityId: 'c_film',
+        title: 'Short film workshop',
+        place: 'FASS 1099',
+        startsAt: inDays(10, 17),
+        goingCount: 12,
       ),
     ];
   }

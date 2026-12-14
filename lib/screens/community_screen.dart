@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_routes.dart';
+import '../models/club_event.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
@@ -11,15 +12,21 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/event_card.dart';
 import '../widgets/join_button.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/segmented_control.dart';
+
+/// The two parts of an official club's page.
+enum _ClubTab { posts, events }
 
 /// Wireframe 5 - Community Page. One community's description and posts,
 /// with the same Sort dropdown as the Home Feed. The "+" button opens
-/// Create Post with this community pre-selected.
+/// Create Post with this community pre-selected. Official clubs also have
+/// an Events tab.
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key, required this.communityId});
 
@@ -32,6 +39,7 @@ class CommunityScreen extends StatefulWidget {
 class _CommunityScreenState extends State<CommunityScreen> {
   PostSort _sort = PostSort.newest;
   PostTag? _tag;
+  _ClubTab _clubTab = _ClubTab.posts;
 
   /// A tap on the bottom bar switches the tab and returns to the main app.
   void _onTabTapped(int index) {
@@ -56,11 +64,40 @@ class _CommunityScreenState extends State<CommunityScreen> {
       );
     }
 
-    final List<Post> posts = state.posts(
-      communityId: community.id,
-      sort: _sort,
-      tag: _tag,
-    );
+    final bool showEvents = community.isOfficial && _clubTab == _ClubTab.events;
+
+    final List<Widget> items = <Widget>[
+      _padded(
+        _CommunityHeader(
+          community: community,
+          isAdmin: state.isAdminOf(community.id),
+          onJoinPressed: () => state.toggleJoin(community.id),
+        ),
+      ),
+      if (community.isOfficial)
+        _padded(
+          SegmentedControl<_ClubTab>(
+            value: _clubTab,
+            onChanged: (_ClubTab tab) => setState(() => _clubTab = tab),
+            options: const <SegmentOption<_ClubTab>>[
+              SegmentOption<_ClubTab>(
+                value: _ClubTab.posts,
+                label: 'Posts',
+                icon: Icons.article_outlined,
+              ),
+              SegmentOption<_ClubTab>(
+                value: _ClubTab.events,
+                label: 'Events',
+                icon: Icons.event_outlined,
+              ),
+            ],
+          ),
+        ),
+      if (showEvents)
+        ..._eventItems(state, community)
+      else
+        ..._postItems(state, community),
+    ];
 
     return Scaffold(
       appBar: AppBar(title: Text(community.displayName)),
@@ -72,69 +109,89 @@ class _CommunityScreenState extends State<CommunityScreen> {
               top: AppSpacing.md,
               bottom: AppSpacing.fabClearance,
             ),
-            // Item 0 is the header, item 1 the filter bar, then the posts.
-            itemCount: posts.isEmpty ? 3 : posts.length + 2,
+            itemCount: items.length,
             separatorBuilder: (BuildContext context, int index) {
               return const SizedBox(height: AppSpacing.md);
             },
-            itemBuilder: (BuildContext context, int index) {
-              if (index == 0) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                  child: _CommunityHeader(
-                    community: community,
-                    isAdmin: state.isAdminOf(community.id),
-                    onJoinPressed: () => state.toggleJoin(community.id),
-                  ),
-                );
-              }
-              if (index == 1) {
-                return FeedFilterBar(
-                  sort: _sort,
-                  onSortChanged: (PostSort sort) {
-                    setState(() => _sort = sort);
-                  },
-                  tag: _tag,
-                  onTagChanged: (PostTag? tag) => setState(() => _tag = tag),
-                );
-              }
-              if (posts.isEmpty) {
-                return EmptyState(
-                  icon: Icons.forum_outlined,
-                  message: _tag == null
-                      ? 'No posts here yet. Tap + to write the first one.'
-                      : 'No posts tagged "${_tag!.label}" here yet.',
-                );
-              }
-              final Post post = posts[index - 2];
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: PostCard(
-                  key: ValueKey<String>(post.id),
-                  post: post,
-                  showCommunity: false,
-                  showPinned: true,
-                  onTap: () => AppRoutes.openPost(context, post.id),
-                ),
-              );
-            },
+            itemBuilder: (BuildContext context, int index) => items[index],
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'community-new-post',
-        tooltip: 'New post in ${community.displayName}',
-        onPressed: () {
-          AppRoutes.openPostForm(context, communityId: community.id);
-        },
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: showEvents
+          ? null
+          : FloatingActionButton(
+              heroTag: 'community-new-post',
+              tooltip: 'New post in ${community.displayName}',
+              onPressed: () {
+                AppRoutes.openPostForm(context, communityId: community.id);
+              },
+              child: const Icon(Icons.add),
+            ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: AppBottomNav.communitiesTab,
         onTap: _onTabTapped,
       ),
+    );
+  }
+
+  /// Filter bar and the post cards (or an empty message).
+  List<Widget> _postItems(AppState state, Community community) {
+    final List<Post> posts = state.posts(
+      communityId: community.id,
+      sort: _sort,
+      tag: _tag,
+    );
+    return <Widget>[
+      FeedFilterBar(
+        sort: _sort,
+        onSortChanged: (PostSort sort) => setState(() => _sort = sort),
+        tag: _tag,
+        onTagChanged: (PostTag? tag) => setState(() => _tag = tag),
+      ),
+      if (posts.isEmpty)
+        EmptyState(
+          icon: Icons.forum_outlined,
+          message: _tag == null
+              ? 'No posts here yet. Tap + to write the first one.'
+              : 'No posts tagged "${_tag!.label}" here yet.',
+        ),
+      for (final Post post in posts)
+        _padded(
+          PostCard(
+            key: ValueKey<String>(post.id),
+            post: post,
+            showCommunity: false,
+            showPinned: true,
+            onTap: () => AppRoutes.openPost(context, post.id),
+          ),
+        ),
+    ];
+  }
+
+  /// The club's upcoming events (or an empty message).
+  List<Widget> _eventItems(AppState state, Community community) {
+    final List<ClubEvent> events = state.events(community.id);
+    return <Widget>[
+      if (events.isEmpty)
+        const EmptyState(
+          icon: Icons.event_outlined,
+          message: 'No upcoming events yet.',
+        ),
+      for (final ClubEvent event in events)
+        _padded(
+          EventCard(
+            key: ValueKey<String>(event.id),
+            event: event,
+            onGoingPressed: () => state.toggleGoing(event.id),
+          ),
+        ),
+    ];
+  }
+
+  Widget _padded(Widget child) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: child,
     );
   }
 }
@@ -192,16 +249,15 @@ class _CommunityHeader extends StatelessWidget {
               style: context.text.meta,
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
+            Wrap(
+              spacing: AppSpacing.md,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 JoinButton(
                   isJoined: community.isJoined,
                   onPressed: onJoinPressed,
                 ),
-                if (isAdmin) ...<Widget>[
-                  const SizedBox(width: AppSpacing.sm),
-                  const _AdminLabel(),
-                ],
+                if (isAdmin) const _AdminLabel(),
               ],
             ),
           ],

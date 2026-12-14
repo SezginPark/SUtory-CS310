@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/sample_data.dart';
 import '../models/app_user.dart';
+import '../models/club_event.dart';
 import '../models/comment.dart';
 import '../models/poll.dart';
 import '../models/community.dart';
@@ -38,12 +39,14 @@ class AppState extends ChangeNotifier {
     _communities = SampleData.communities();
     _posts = SampleData.posts(start);
     _comments = SampleData.comments(start);
+    _events = SampleData.events(start);
   }
 
   late List<AppUser> _users;
   late List<Community> _communities;
   late List<Post> _posts;
   late List<Comment> _comments;
+  late List<ClubEvent> _events;
 
   /// Ids of the posts the current user saved, most recently saved first.
   List<String> _savedPostIds = <String>[];
@@ -127,6 +130,28 @@ class AppState extends ChangeNotifier {
           )
         else
           community,
+    ];
+    notifyListeners();
+  }
+
+  // -------------------------------------------------------------- events
+
+  /// Events of one club, the soonest first.
+  List<ClubEvent> events(String communityId) {
+    return <ClubEvent>[
+      for (final ClubEvent event in _events)
+        if (event.communityId == communityId) event,
+    ]..sort((ClubEvent a, ClubEvent b) => a.startsAt.compareTo(b.startsAt));
+  }
+
+  /// "I'm going", or takes it back.
+  void toggleGoing(String eventId) {
+    _events = <ClubEvent>[
+      for (final ClubEvent event in _events)
+        if (event.id == eventId)
+          event.copyWith(isGoing: !event.isGoing)
+        else
+          event,
     ];
     notifyListeners();
   }

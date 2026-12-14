@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sutory/models/account_type.dart';
+import 'package:sutory/models/club_event.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/poll.dart';
 import 'package:sutory/models/post.dart';
@@ -216,6 +217,27 @@ void main() {
     });
   });
 
+  group('events', () {
+    test('club events are listed soonest first', () {
+      final List<ClubEvent> events = state.events('c_robotics');
+      expect(events.map((ClubEvent e) => e.id), <String>[
+        'e_arduino',
+        'e_race',
+      ]);
+      expect(events.first.startsAt.isAfter(now), isTrue);
+      expect(state.events('c_courses'), isEmpty);
+    });
+
+    test("I'm going toggles and changes the count", () {
+      expect(state.events('c_robotics').first.going, 23);
+      state.toggleGoing('e_arduino');
+      expect(state.events('c_robotics').first.isGoing, isTrue);
+      expect(state.events('c_robotics').first.going, 24);
+      state.toggleGoing('e_arduino');
+      expect(state.events('c_robotics').first.going, 23);
+    });
+  });
+
   group('saved posts', () {
     test('nothing is saved at the start', () {
       expect(state.savedPosts, isEmpty);
@@ -424,6 +446,13 @@ void main() {
       );
       expect(Formatters.timeAgo(ago(const Duration(hours: 3)), now: now), '3h');
       expect(Formatters.timeAgo(ago(const Duration(days: 2)), now: now), '2d');
+    });
+
+    test('event dates', () {
+      final DateTime date = DateTime(2026, 12, 16, 18, 30);
+      expect(Formatters.monthShort(date), 'DEC');
+      expect(Formatters.weekdayTime(date), 'Wed 18:30');
+      expect(Formatters.weekdayTime(DateTime(2026, 12, 20, 9, 5)), 'Sun 09:05');
     });
   });
 }
