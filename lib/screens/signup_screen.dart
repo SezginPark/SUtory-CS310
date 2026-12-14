@@ -58,7 +58,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
     await showConfirmationDialog(
       context,
       title: 'Account created',
-      message: 'Welcome to SUtory, @$username!',
+      message: state.currentUser.isAlumni
+          ? 'Welcome back to campus, @$username! Your posts show an '
+                'Alumni badge.'
+          : 'Welcome to SUtory, @$username!',
       buttonLabel: 'Continue',
     );
 
@@ -92,7 +95,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   Text('Create Account', style: context.text.display),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Join with your ${Validators.universityDomain} email.',
+                    'Students join with ${Validators.universityDomain}, '
+                    'graduates with ${Validators.alumniDomain}.',
                     style: context.text.bodyMuted,
                   ),
                   const SizedBox(height: AppSpacing.xl),

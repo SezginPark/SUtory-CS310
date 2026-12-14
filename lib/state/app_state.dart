@@ -79,6 +79,13 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Called from the login form. Authentication is UI-only in Step 2.2,
+  /// so this only puts the typed email on the placeholder user. The email
+  /// decides whether the user is a student or alumni.
+  void signIn({required String email}) {
+    updateProfile(username: currentUser.username, email: email);
+  }
+
   /// Called from the sign-up form. Authentication is UI-only in Step 2.2,
   /// so this only renames the placeholder user.
   void updateProfile({required String username, required String email}) {

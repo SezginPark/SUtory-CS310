@@ -1,9 +1,12 @@
+import '../models/account_type.dart';
+
 /// Form validators. Each one returns an error message to show under the
 /// field, or null when the value is valid.
 class Validators {
   Validators._();
 
   static const String universityDomain = '@sabanciuniv.edu';
+  static const String alumniDomain = '@alumni.sabanciuniv.edu';
 
   static String? requiredField(String? value, String fieldName) {
     if (value == null || value.trim().isEmpty) {
@@ -23,12 +26,13 @@ class Validators {
     return null;
   }
 
+  /// A student (@sabanciuniv.edu) or alumni (@alumni.sabanciuniv.edu)
+  /// address. The list of domains is in [AccountType.domains].
   static String? universityEmail(String? value) {
-    final String text = value?.trim().toLowerCase() ?? '';
+    final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'University email is required';
-    final bool hasName = text.length > universityDomain.length;
-    if (!text.endsWith(universityDomain) || !hasName || text.contains(' ')) {
-      return 'Must end with $universityDomain';
+    if (AccountType.fromEmail(text) == null) {
+      return 'Use your Sabancı University email';
     }
     return null;
   }

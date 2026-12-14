@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sutory/models/account_type.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/poll.dart';
 import 'package:sutory/models/post.dart';
@@ -182,6 +183,39 @@ void main() {
     });
   });
 
+  group('accounts', () {
+    test('the email domain decides student or alumni', () {
+      expect(AccountType.fromEmail('ali@sabanciuniv.edu'), AccountType.student);
+      expect(
+        AccountType.fromEmail(' Ali@Alumni.SabanciUniv.edu '),
+        AccountType.alumni,
+      );
+    });
+
+    test('other addresses are not university accounts', () {
+      for (final String email in <String>[
+        'ali@gmail.com',
+        '@sabanciuniv.edu',
+        'ali@fakesabanciuniv.edu',
+        'ali@sabanciuniv.edu.tr',
+        'a@b@sabanciuniv.edu',
+        'ali veli@sabanciuniv.edu',
+        'ali',
+      ]) {
+        expect(AccountType.fromEmail(email), isNull, reason: email);
+      }
+    });
+
+    test('signing in with an alumni email makes the user alumni', () {
+      expect(state.currentUser.isAlumni, isFalse);
+      state.signIn(email: 'night.owl@alumni.sabanciuniv.edu');
+      expect(state.currentUser.isAlumni, isTrue);
+      expect(state.currentUser.username, 'night_owl');
+      state.signIn(email: 'night.owl@sabanciuniv.edu');
+      expect(state.currentUser.accountType, AccountType.student);
+    });
+  });
+
   group('saved posts', () {
     test('nothing is saved at the start', () {
       expect(state.savedPosts, isEmpty);
@@ -301,12 +335,13 @@ void main() {
       );
     });
 
-    test('university email must end with @sabanciuniv.edu', () {
+    test('university email must be a student or alumni address', () {
       expect(Validators.universityEmail('ali@sabanciuniv.edu'), isNull);
       expect(Validators.universityEmail(' Ali@SabanciUniv.edu '), isNull);
+      expect(Validators.universityEmail('ali@alumni.sabanciuniv.edu'), isNull);
       expect(
         Validators.universityEmail('ali@gmail.com'),
-        'Must end with @sabanciuniv.edu',
+        'Use your Sabancı University email',
       );
       expect(Validators.universityEmail('@sabanciuniv.edu'), isNotNull);
       expect(Validators.universityEmail(''), 'University email is required');

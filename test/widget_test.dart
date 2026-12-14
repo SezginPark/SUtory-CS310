@@ -83,7 +83,7 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(0), 'me@gmail.com');
     await tester.pumpAndSettle();
-    expect(find.text('Must end with @sabanciuniv.edu'), findsOneWidget);
+    expect(find.text('Use your Sabancı University email'), findsOneWidget);
 
     await logIn(tester);
     expect(find.byType(PostCard), findsWidgets);
@@ -104,7 +104,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(3), '654321');
     await tapVisible(tester, find.text('Sign Up'));
     expect(find.text('Username must be at least 3 characters'), findsOneWidget);
-    expect(find.text('Must end with @sabanciuniv.edu'), findsOneWidget);
+    expect(find.text('Use your Sabancı University email'), findsOneWidget);
     expect(find.text('Passwords do not match'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'new_student');

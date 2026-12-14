@@ -38,7 +38,9 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _autovalidateMode = AutovalidateMode.onUserInteraction);
       return;
     }
-    AppStateScope.read(context).selectTab(0);
+    AppStateScope.read(context)
+      ..signIn(email: _emailController.text.trim().toLowerCase())
+      ..selectTab(0);
     Navigator.of(context).pushReplacementNamed(AppRoutes.main);
   }
 

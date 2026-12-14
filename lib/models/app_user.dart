@@ -1,3 +1,5 @@
+import 'account_type.dart';
+
 /// A SUtory user.
 class AppUser {
   const AppUser({
@@ -18,6 +20,13 @@ class AppUser {
 
   /// Username the way it is shown in the UI, e.g. "@night_owl".
   String get handle => '@$username';
+
+  /// Student or alumni, read from the email domain.
+  AccountType get accountType {
+    return AccountType.fromEmail(email) ?? AccountType.student;
+  }
+
+  bool get isAlumni => accountType == AccountType.alumni;
 
   AppUser copyWith({String? username, String? email, int? karma}) {
     return AppUser(
