@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/sample_data.dart';
+import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/club_event.dart';
 import '../models/comment.dart';
@@ -49,6 +50,7 @@ class AppState extends ChangeNotifier {
     _posts = SampleData.posts(start);
     _comments = SampleData.comments(start);
     _events = SampleData.events(start);
+    _notifications = SampleData.notifications(start);
   }
 
   late List<AppUser> _users;
@@ -56,6 +58,7 @@ class AppState extends ChangeNotifier {
   late List<Post> _posts;
   late List<Comment> _comments;
   late List<ClubEvent> _events;
+  late List<AppNotification> _notifications;
 
   /// Ids of the posts the current user saved, most recently saved first.
   List<String> _savedPostIds = <String>[];
@@ -151,6 +154,13 @@ class AppState extends ChangeNotifier {
       for (final ClubEvent event in _events)
         if (event.communityId == communityId) event,
     ]..sort((ClubEvent a, ClubEvent b) => a.startsAt.compareTo(b.startsAt));
+  }
+
+  ClubEvent? eventById(String id) {
+    for (final ClubEvent event in _events) {
+      if (event.id == id) return event;
+    }
+    return null;
   }
 
   /// Adds an event to a club. Only the club's admins can do this, for
@@ -423,6 +433,13 @@ class AppState extends ChangeNotifier {
     return ordered;
   }
 
+  Comment? commentById(String id) {
+    for (final Comment comment in _comments) {
+      if (comment.id == id) return comment;
+    }
+    return null;
+  }
+
   int commentCount(String postId) {
     return _comments.where((Comment c) => c.postId == postId).length;
   }
@@ -501,6 +518,58 @@ class AppState extends ChangeNotifier {
           comment,
     ];
     notifyListeners();
+  }
+
+  // ------------------------------------------------------- notifications
+
+  /// Notifications of the current user, newest first. Ones that point to a
+  /// post, comment or event that was deleted are left out, so every entry
+  /// still opens something.
+  List<AppNotification> get notifications {
+    return <AppNotification>[
+      for (final AppNotification notification in _notifications)
+        if (_targetExists(notification)) notification,
+    ]..sort(
+      (AppNotification a, AppNotification b) =>
+          b.createdAt.compareTo(a.createdAt),
+    );
+  }
+
+  /// Number shown on the bell in the app bar.
+  int get unreadNotificationCount {
+    return notifications
+        .where((AppNotification notification) => !notification.isRead)
+        .length;
+  }
+
+  /// Called when a notification is opened.
+  void markNotificationRead(String notificationId) {
+    _setRead((AppNotification n) => n.id == notificationId && !n.isRead);
+  }
+
+  void markAllNotificationsRead() {
+    _setRead((AppNotification n) => !n.isRead);
+  }
+
+  void _setRead(bool Function(AppNotification) test) {
+    if (!_notifications.any(test)) return;
+    _notifications = <AppNotification>[
+      for (final AppNotification notification in _notifications)
+        if (test(notification))
+          notification.copyWith(isRead: true)
+        else
+          notification,
+    ];
+    notifyListeners();
+  }
+
+  bool _targetExists(AppNotification notification) {
+    final String? postId = notification.postId;
+    final String? commentId = notification.commentId;
+    final String? eventId = notification.eventId;
+    return (postId == null || postById(postId) != null) &&
+        (commentId == null || commentById(commentId) != null) &&
+        (eventId == null || eventById(eventId) != null);
   }
 
   // -------------------------------------------------------------- search

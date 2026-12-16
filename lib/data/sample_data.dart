@@ -1,3 +1,4 @@
+import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/club_event.dart';
 import '../models/comment.dart';
@@ -445,6 +446,67 @@ class SampleData {
         place: 'FASS 1099',
         startsAt: inDays(10, 17),
         goingCount: 12,
+      ),
+    ];
+  }
+
+  /// Notifications of the current user. They point to the sample posts,
+  /// comments and events above, e.g. calc_dealer's reply in cm_5.
+  static List<AppNotification> notifications(DateTime now) {
+    DateTime ago({int hours = 0, int minutes = 0}) {
+      return now.subtract(Duration(hours: hours, minutes: minutes));
+    }
+
+    return <AppNotification>[
+      AppNotification(
+        id: 'n_reply_calculator',
+        type: NotificationType.reply,
+        actorId: 'u_calc_dealer',
+        createdAt: ago(minutes: 20),
+        postId: 'p_calculator',
+        commentId: 'cm_5',
+      ),
+      AppNotification(
+        id: 'n_upvote_textbook',
+        type: NotificationType.upvote,
+        actorId: 'u_midterm_ghost',
+        createdAt: ago(hours: 1),
+        postId: 'p_textbook',
+      ),
+      AppNotification(
+        id: 'n_comment_laundry_tea',
+        type: NotificationType.comment,
+        actorId: 'u_tea_enjoyer',
+        createdAt: ago(hours: 2),
+        postId: 'p_laundry',
+        commentId: 'cm_7',
+      ),
+      AppNotification(
+        id: 'n_comment_laundry_dorm',
+        type: NotificationType.comment,
+        actorId: 'u_dormlord',
+        createdAt: ago(hours: 3),
+        postId: 'p_laundry',
+        commentId: 'cm_6',
+        isRead: true,
+      ),
+      AppNotification(
+        id: 'n_event_race',
+        type: NotificationType.event,
+        actorId: 'u_dormlord',
+        createdAt: ago(hours: 26),
+        communityId: 'c_robotics',
+        eventId: 'e_race',
+        isRead: true,
+      ),
+      AppNotification(
+        id: 'n_pinned_robotics',
+        type: NotificationType.pinned,
+        actorId: 'u_dormlord',
+        createdAt: ago(hours: 29),
+        postId: 'p_robotics_welcome',
+        communityId: 'c_robotics',
+        isRead: true,
       ),
     ];
   }

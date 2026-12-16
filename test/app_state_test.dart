@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sutory/models/account_type.dart';
+import 'package:sutory/models/app_notification.dart';
 import 'package:sutory/models/club_event.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/poll.dart';
@@ -359,6 +360,56 @@ void main() {
       state.deletePost('p_textbook');
       expect(state.isSaved('p_textbook'), isFalse);
       expect(state.savedPosts, isEmpty);
+    });
+  });
+
+  group('notifications', () {
+    test('newest first, three of them unread', () {
+      final List<AppNotification> all = state.notifications;
+      expect(all, hasLength(6));
+      expect(all.first.type, NotificationType.reply);
+      expect(all.first.commentId, 'cm_5');
+      expect(all.last.type, NotificationType.pinned);
+      expect(state.unreadNotificationCount, 3);
+    });
+
+    test('opening one marks only that one read', () {
+      state.markNotificationRead('n_reply_calculator');
+      expect(state.unreadNotificationCount, 2);
+      expect(state.notifications.first.isRead, isTrue);
+
+      // Opening it again or an unknown id changes nothing.
+      state.markNotificationRead('n_reply_calculator');
+      state.markNotificationRead('n_missing');
+      expect(state.unreadNotificationCount, 2);
+    });
+
+    test('mark all as read clears the count', () {
+      state.markAllNotificationsRead();
+      expect(state.unreadNotificationCount, 0);
+      expect(state.notifications, hasLength(6));
+    });
+
+    test('notifications of a deleted post are hidden', () {
+      state.deletePost('p_laundry');
+      expect(state.notifications, hasLength(4));
+      expect(state.unreadNotificationCount, 2);
+    });
+
+    test('deleting a comment hides the reply notification under it', () {
+      // cm_5 is calc_dealer's reply to the user's comment cm_4.
+      state.deleteComment('cm_4');
+      expect(
+        state.notifications.map((AppNotification n) => n.id),
+        isNot(contains('n_reply_calculator')),
+      );
+    });
+
+    test('lookups used to build the notification text', () {
+      expect(state.commentById('cm_5')?.authorId, 'u_calc_dealer');
+      expect(state.eventById('e_race')?.title, 'Line follower race');
+      expect(state.commentById('cm_missing'), isNull);
+      expect(state.eventById('e_missing'), isNull);
     });
   });
 
