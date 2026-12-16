@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/screens/community_screen.dart';
+import 'package:sutory/screens/notifications_screen.dart';
+import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
+import 'package:sutory/widgets/event_card.dart';
 import 'package:sutory/widgets/official_badge.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
@@ -793,6 +796,55 @@ void main() {
     );
   });
 
+  testWidgets('the bell opens notifications that lead to the post', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen), findsOneWidget);
+    expect(
+      find.textContaining('@calc_dealer replied to your comment'),
+      findsOne,
+    );
+    expect(
+      find.text('That would work, thank you! I will message you.'),
+      findsOne,
+    );
+    expect(find.textContaining('and 8 others upvoted your post'), findsOne);
+    expect(find.text('This week'), findsOneWidget);
+
+    await tester.tap(find.textContaining('replied to your comment'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PostDetailScreen), findsOneWidget);
+    expect(find.text('Anyone selling a used calculator?'), findsOneWidget);
+  });
+
+  testWidgets('an event notification opens the club on its events', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.textContaining('added an event'));
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.byType(EventCard), findsWidgets);
+    expect(find.text('Line follower race'), findsOneWidget);
+  });
+
+  test('notifications are grouped by day', () {
+    final DateTime now = DateTime(2026, 12, 16, 12);
+    String section(DateTime time) => NotificationsScreen.sectionOf(time, now);
+    expect(section(DateTime(2026, 12, 16, 0, 5)), 'Today');
+    expect(section(DateTime(2026, 12, 15, 23, 50)), 'This week');
+    expect(section(DateTime(2026, 12, 10, 13)), 'This week');
+    expect(section(DateTime(2026, 12, 9, 11)), 'Earlier');
+  });
+
   testWidgets('delete asks for confirmation and removes the card', (
     WidgetTester tester,
   ) async {
@@ -919,6 +971,15 @@ void main() {
       await tester.enterText(find.byType(TextField), 'cs310');
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close search'));
+      await tester.pumpAndSettle();
+
+      // Notifications -> the post of a reply.
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.textContaining('replied to your comment'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
       await tester.pumpAndSettle();
 
       // Profile -> Comments tab -> Delete dialog.

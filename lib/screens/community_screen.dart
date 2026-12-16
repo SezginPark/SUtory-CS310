@@ -28,9 +28,16 @@ enum _ClubTab { posts, events }
 /// Create Post with this community pre-selected. Official clubs also have
 /// an Events tab.
 class CommunityScreen extends StatefulWidget {
-  const CommunityScreen({super.key, required this.communityId});
+  const CommunityScreen({
+    super.key,
+    required this.communityId,
+    this.showEvents = false,
+  });
 
   final String communityId;
+
+  /// Opens an official club on its Events tab, e.g. from a notification.
+  final bool showEvents;
 
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
@@ -39,7 +46,7 @@ class CommunityScreen extends StatefulWidget {
 class _CommunityScreenState extends State<CommunityScreen> {
   PostSort _sort = PostSort.newest;
   PostTag? _tag;
-  _ClubTab _clubTab = _ClubTab.posts;
+  late _ClubTab _clubTab = widget.showEvents ? _ClubTab.events : _ClubTab.posts;
 
   /// A tap on the bottom bar switches the tab and returns to the main app.
   void _onTabTapped(int index) {

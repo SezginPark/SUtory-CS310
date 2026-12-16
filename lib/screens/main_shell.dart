@@ -12,8 +12,9 @@ import 'home_feed_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
 
-/// The main app after login: the app bar with the logo and the search
-/// box, the three tabs and the bottom navigation bar.
+/// The main app after login: the app bar with the logo, the search box
+/// and the notification bell, the three tabs and the bottom navigation
+/// bar.
 ///
 /// Tapping the search box switches to search mode: the logo turns into a
 /// back arrow and the results replace the current tab, without leaving
@@ -100,6 +101,12 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           actions: <Widget>[
+            if (!_isSearching)
+              IconButton(
+                icon: const Icon(Icons.notifications_none_rounded),
+                tooltip: 'Notifications',
+                onPressed: () => AppRoutes.openNotifications(context),
+              ),
             if (!_isSearching && index == AppBottomNav.profileTab)
               IconButton(
                 icon: const Icon(Icons.settings_outlined),

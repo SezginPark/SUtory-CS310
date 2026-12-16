@@ -4,6 +4,7 @@ import 'screens/community_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_form_screen.dart';
 import 'screens/settings_screen.dart';
@@ -59,13 +60,30 @@ class AppRoutes {
     );
   }
 
-  /// Communities / Search -> Community Page.
-  static Future<void> openCommunity(BuildContext context, String communityId) {
+  /// Communities / Search -> Community Page. An event notification passes
+  /// [showEvents] to open an official club on its Events tab.
+  static Future<void> openCommunity(
+    BuildContext context,
+    String communityId, {
+    bool showEvents = false,
+  }) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) {
-          return CommunityScreen(communityId: communityId);
+          return CommunityScreen(
+            communityId: communityId,
+            showEvents: showEvents,
+          );
         },
+      ),
+    );
+  }
+
+  /// Bell in the app bar -> Notifications.
+  static Future<void> openNotifications(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const NotificationsScreen(),
       ),
     );
   }
