@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "270332873071",
+    "project_id": "sutory-cs310",
+    "storage_bucket": "sutory-cs310.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:270332873071:android:042c3ce7c7a10db8fe809a",
+        "android_client_info": {
+          "package_name": "com.example.sutory"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCfdtp9_osE15LaIgwSKRxuoUujWDiZoRQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
