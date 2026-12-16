@@ -54,6 +54,11 @@ class NotificationsScreen extends StatelessWidget {
                 ? null
                 : state.markAllNotificationsRead,
           ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Notification settings',
+            onPressed: () => AppRoutes.openNotificationSettings(context),
+          ),
         ],
       ),
       body: SafeArea(

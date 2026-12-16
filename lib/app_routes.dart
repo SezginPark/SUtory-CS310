@@ -4,6 +4,7 @@ import 'screens/community_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
+import 'screens/notification_settings_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_form_screen.dart';
@@ -84,6 +85,16 @@ class AppRoutes {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
+  /// Settings -> Notifications, or the gear on the Notifications page.
+  static Future<void> openNotificationSettings(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            const NotificationSettingsScreen(),
       ),
     );
   }
