@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
 import 'package:sutory/screens/community_screen.dart';
+import 'package:sutory/screens/notification_settings_screen.dart';
 import 'package:sutory/screens/notifications_screen.dart';
 import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
@@ -874,6 +875,50 @@ void main() {
       find.descendant(of: find.byType(Badge), matching: find.byType(Text)),
       findsNothing,
     );
+  });
+
+  testWidgets('notification types can be turned off in settings', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    Finder bellLabel(String text) =>
+        find.descendant(of: find.byType(Badge), matching: find.text(text));
+    expect(bellLabel('3'), findsOneWidget);
+
+    // The gear on the Notifications page opens the notification settings.
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('commented on your post'), findsWidgets);
+    await tester.tap(find.byTooltip('Notification settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationSettingsScreen), findsOneWidget);
+
+    // Turning comments off hides them and lowers the count on the bell.
+    await tester.tap(find.text('Comments'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('commented on your post'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(bellLabel('2'), findsOneWidget);
+
+    // Settings -> Notifications shows the same switches, comments still off.
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    final SwitchListTile comments = tester.widget(
+      find.widgetWithText(SwitchListTile, 'Comments'),
+    );
+    expect(comments.value, isFalse);
+    final SwitchListTile replies = tester.widget(
+      find.widgetWithText(SwitchListTile, 'Replies'),
+    );
+    expect(replies.value, isTrue);
   });
 
   test('notifications are grouped by day', () {

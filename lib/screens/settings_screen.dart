@@ -10,7 +10,8 @@ import '../widgets/responsive_center.dart';
 import '../widgets/segmented_control.dart';
 
 /// Settings, opened from the gear icon on the Profile tab: the theme
-/// choice (System / Light / Dark), the snow effect and Log out.
+/// choice (System / Light / Dark), the snow effect, the notification
+/// settings and Log out.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -81,6 +82,19 @@ class SettingsScreen extends StatelessWidget {
                     'Light snow over the app this winter.',
                     style: context.text.meta,
                   ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _SettingsGroup(
+                child: ListTile(
+                  leading: const Icon(Icons.notifications_none_rounded),
+                  title: const Text('Notifications'),
+                  subtitle: Text(
+                    'Choose which notifications you get.',
+                    style: context.text.meta,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => AppRoutes.openNotificationSettings(context),
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
