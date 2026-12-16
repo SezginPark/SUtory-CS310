@@ -60,6 +60,9 @@ class AppState extends ChangeNotifier {
   late List<ClubEvent> _events;
   late List<AppNotification> _notifications;
 
+  /// Notification types the user turned off in the notification settings.
+  Set<NotificationType> _mutedNotificationTypes = <NotificationType>{};
+
   /// Ids of the posts the current user saved, most recently saved first.
   List<String> _savedPostIds = <String>[];
 
@@ -524,11 +527,14 @@ class AppState extends ChangeNotifier {
 
   /// Notifications of the current user, newest first. Ones that point to a
   /// post, comment or event that was deleted are left out, so every entry
-  /// still opens something.
+  /// still opens something. Types turned off in the notification settings
+  /// are left out too.
   List<AppNotification> get notifications {
     return <AppNotification>[
       for (final AppNotification notification in _notifications)
-        if (_targetExists(notification)) notification,
+        if (_targetExists(notification) &&
+            isNotificationTypeEnabled(notification.type))
+          notification,
     ]..sort(
       (AppNotification a, AppNotification b) =>
           b.createdAt.compareTo(a.createdAt),
@@ -545,6 +551,23 @@ class AppState extends ChangeNotifier {
   /// Called when a notification is opened.
   void markNotificationRead(String notificationId) {
     _setRead((AppNotification n) => n.id == notificationId && !n.isRead);
+  }
+
+  /// Whether notifications of [type] are shown. All types are on until the
+  /// user turns one off.
+  bool isNotificationTypeEnabled(NotificationType type) =>
+      !_mutedNotificationTypes.contains(type);
+
+  /// Turns one type of notification on or off. Turning a type off hides its
+  /// notifications and removes them from the count on the bell; turning it
+  /// back on shows them again.
+  void setNotificationTypeEnabled(NotificationType type, bool enabled) {
+    if (isNotificationTypeEnabled(type) == enabled) return;
+    _mutedNotificationTypes = <NotificationType>{
+      ..._mutedNotificationTypes.where((NotificationType t) => t != type),
+      if (!enabled) type,
+    };
+    notifyListeners();
   }
 
   void markAllNotificationsRead() {
