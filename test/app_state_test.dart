@@ -405,6 +405,43 @@ void main() {
       );
     });
 
+    test('every notification type is on by default', () {
+      for (final NotificationType type in NotificationType.values) {
+        expect(state.isNotificationTypeEnabled(type), isTrue);
+      }
+    });
+
+    test('turning a type off hides it and lowers the unread count', () {
+      // Both comment notifications are on the laundry post, one unread.
+      state.setNotificationTypeEnabled(NotificationType.comment, false);
+      expect(
+        state.isNotificationTypeEnabled(NotificationType.comment),
+        isFalse,
+      );
+      expect(state.notifications, hasLength(4));
+      expect(
+        state.notifications.map((AppNotification n) => n.type),
+        isNot(contains(NotificationType.comment)),
+      );
+      expect(state.unreadNotificationCount, 2);
+    });
+
+    test('turning a type back on shows its notifications again', () {
+      state.setNotificationTypeEnabled(NotificationType.upvote, false);
+      expect(state.notifications, hasLength(5));
+      state.setNotificationTypeEnabled(NotificationType.upvote, true);
+      expect(state.notifications, hasLength(6));
+      expect(state.unreadNotificationCount, 3);
+    });
+
+    test('several types can be turned off at once', () {
+      state.setNotificationTypeEnabled(NotificationType.event, false);
+      state.setNotificationTypeEnabled(NotificationType.pinned, false);
+      expect(state.notifications, hasLength(4));
+      // Both were already read, so the bell count stays the same.
+      expect(state.unreadNotificationCount, 3);
+    });
+
     test('lookups used to build the notification text', () {
       expect(state.commentById('cm_5')?.authorId, 'u_calc_dealer');
       expect(state.eventById('e_race')?.title, 'Line follower race');
