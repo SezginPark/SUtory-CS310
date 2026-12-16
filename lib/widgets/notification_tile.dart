@@ -15,7 +15,8 @@ import 'user_avatar.dart';
 
 /// One row on the Notifications page: the avatar of who did it with a
 /// small icon for what happened, the text with how long ago it was, and a
-/// quote of the comment, post or event below.
+/// quote of the comment, post or event below. Unread rows are tinted and
+/// end with a dot.
 class NotificationTile extends StatelessWidget {
   const NotificationTile({
     super.key,
@@ -32,59 +33,82 @@ class NotificationTile extends StatelessWidget {
     final AppPalette p = context.palette;
     final AppUser actor = state.userById(notification.actorId);
     final _Message message = _Message.of(notification, state);
+    final bool unread = !notification.isRead;
+    final Color background = unread
+        ? Color.alphaBlend(p.accentSoft.withValues(alpha: 0.7), p.background)
+        : p.background;
 
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _AvatarWithIcon(
-              name: actor.username,
-              type: notification.type,
-              ringColor: p.background,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text.rich(
-                    TextSpan(
-                      children: <InlineSpan>[
-                        TextSpan(
-                          text: '@${actor.username}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        TextSpan(text: message.action),
-                        TextSpan(
-                          text:
-                              '  ${Formatters.timeAgo(notification.createdAt)}',
-                          style: TextStyle(color: p.textTertiary),
-                        ),
-                      ],
-                    ),
-                    style: context.text.body.copyWith(height: 1.4),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (message.quote != null) ...<Widget>[
-                    const SizedBox(height: 2),
-                    Text(
-                      message.quote!,
-                      style: context.text.bodyMuted.copyWith(height: 1.4),
-                      maxLines: 2,
+    return Material(
+      color: background,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _AvatarWithIcon(
+                name: actor.username,
+                type: notification.type,
+                ringColor: background,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text.rich(
+                      TextSpan(
+                        children: <InlineSpan>[
+                          TextSpan(
+                            text: '@${actor.username}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: message.action),
+                          TextSpan(
+                            text:
+                                '  ${Formatters.timeAgo(notification.createdAt)}',
+                            style: TextStyle(color: p.textTertiary),
+                          ),
+                        ],
+                      ),
+                      style: context.text.body.copyWith(height: 1.4),
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (message.quote != null) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        message.quote!,
+                        style: context.text.bodyMuted.copyWith(height: 1.4),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+              if (unread)
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpacing.sm,
+                    top: AppSpacing.sm,
+                  ),
+                  child: Container(
+                    key: const ValueKey<String>('unread-dot'),
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: p.accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -186,7 +210,7 @@ class _AvatarWithIcon extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: ringColor, width: 2),
               ),
-              child: Icon(icon, size: 11, color: Colors.white),
+              child: Icon(icon, size: 11, color: p.onAccent),
             ),
           ),
         ],

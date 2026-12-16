@@ -4,6 +4,7 @@ import '../app_routes.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
@@ -102,9 +103,8 @@ class _MainShellState extends State<MainShell> {
           ),
           actions: <Widget>[
             if (!_isSearching)
-              IconButton(
-                icon: const Icon(Icons.notifications_none_rounded),
-                tooltip: 'Notifications',
+              _NotificationBell(
+                unread: state.unreadNotificationCount,
                 onPressed: () => AppRoutes.openNotifications(context),
               ),
             if (!_isSearching && index == AppBottomNav.profileTab)
@@ -140,6 +140,30 @@ class _MainShellState extends State<MainShell> {
           currentIndex: index,
           onTap: _onTabTapped,
         ),
+      ),
+    );
+  }
+}
+
+/// The bell in the app bar, with the number of unread notifications in a
+/// small red badge. More than nine shows as "9+".
+class _NotificationBell extends StatelessWidget {
+  const _NotificationBell({required this.unread, required this.onPressed});
+
+  final int unread;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Notifications',
+      onPressed: onPressed,
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        label: Text(unread > 9 ? '9+' : '$unread'),
+        backgroundColor: context.palette.error,
+        textColor: Colors.white,
+        child: const Icon(Icons.notifications_none_rounded),
       ),
     );
   }

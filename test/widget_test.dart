@@ -836,6 +836,46 @@ void main() {
     expect(find.text('Line follower race'), findsOneWidget);
   });
 
+  testWidgets('unread notifications show on the bell until read', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    Finder bellLabel(String text) =>
+        find.descendant(of: find.byType(Badge), matching: find.text(text));
+    expect(bellLabel('3'), findsOneWidget);
+
+    // Opening one marks it read.
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('unread-dot')), findsNWidgets(3));
+    await tester.tap(find.textContaining('replied to your comment'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('unread-dot')), findsNWidgets(2));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(bellLabel('2'), findsOneWidget);
+
+    // Mark all as read empties the badge and turns the button off.
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mark all as read'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('unread-dot')), findsNothing);
+    final IconButton markAll = tester.widget(
+      find.widgetWithIcon(IconButton, Icons.done_all_rounded),
+    );
+    expect(markAll.onPressed, isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.byType(Text)),
+      findsNothing,
+    );
+  });
+
   test('notifications are grouped by day', () {
     final DateTime now = DateTime(2026, 12, 16, 12);
     String section(DateTime time) => NotificationsScreen.sectionOf(time, now);
@@ -978,6 +1018,8 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.textContaining('replied to your comment'));
       await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mark all as read'));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();

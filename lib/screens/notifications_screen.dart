@@ -12,7 +12,8 @@ import '../widgets/responsive_center.dart';
 
 /// The bell in the app bar -> Notifications. Comments on the user's posts,
 /// replies, upvotes and club news, newest first and grouped into Today,
-/// This week and Earlier. Tapping one opens the post or the club's events.
+/// This week and Earlier. Tapping one marks it read and opens the post or
+/// the club's events.
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
@@ -25,6 +26,7 @@ class NotificationsScreen extends StatelessWidget {
   }
 
   void _open(BuildContext context, AppNotification notification) {
+    AppStateScope.read(context).markNotificationRead(notification.id);
     if (notification.type == NotificationType.event) {
       AppRoutes.openCommunity(
         context,
@@ -42,7 +44,18 @@ class NotificationsScreen extends StatelessWidget {
     final List<AppNotification> notifications = state.notifications;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.done_all_rounded),
+            tooltip: 'Mark all as read',
+            onPressed: state.unreadNotificationCount == 0
+                ? null
+                : state.markAllNotificationsRead,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ResponsiveCenter(
           child: notifications.isEmpty
