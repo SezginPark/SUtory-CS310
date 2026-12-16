@@ -701,6 +701,8 @@ void main() {
   ) async {
     await pumpApp(tester);
     await logIn(tester);
+    // calc_dealer posts in Marketplace, which the user has not joined.
+    await showAllCommunities(tester);
 
     await tapName(tester, '@calc_dealer');
     expect(find.byType(UserProfileScreen), findsOneWidget);
