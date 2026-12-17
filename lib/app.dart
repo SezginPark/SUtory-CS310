@@ -1,20 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
+import 'services/auth_service.dart';
+import 'services/user_service.dart';
 import 'state/app_state.dart';
 import 'state/app_state_scope.dart';
+import 'state/auth_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/settings_scope.dart';
 import 'theme/app_theme.dart';
 import 'widgets/snowfall.dart';
 
-/// Root widget of SUtory. It owns the shared [AppState] and the user's
-/// [SettingsController] and exposes them to every screen.
+/// Root widget of SUtory. It owns the shared [AppState], the login state
+/// ([AuthController]) and the user's [SettingsController] and exposes them
+/// to every screen.
 class SutoryApp extends StatefulWidget {
-  const SutoryApp({super.key, this.settings});
+  const SutoryApp({
+    super.key,
+    this.settings,
+    this.authService,
+    this.userService,
+  });
 
   /// Settings loaded in `main`. Tests leave it out and get the defaults.
   final SettingsController? settings;
+
+  /// Login and profile services. The app uses Firebase; tests pass fakes
+  /// so they run without a Firebase project.
+  final AuthService? authService;
+  final UserService? userService;
 
   @override
   State<SutoryApp> createState() => _SutoryAppState();
@@ -22,47 +37,55 @@ class SutoryApp extends StatefulWidget {
 
 class _SutoryAppState extends State<SutoryApp> {
   final AppState _appState = AppState();
+  late final AuthController _auth = AuthController(
+    authService: widget.authService ?? FirebaseAuthService(),
+    userService: widget.userService ?? FirestoreUserService(),
+  );
   late final SettingsController _settings =
       widget.settings ?? SettingsController();
 
   @override
   void dispose() {
     _appState.dispose();
+    _auth.dispose();
     _settings.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return SettingsScope(
-      notifier: _settings,
-      child: AppStateScope(
-        notifier: _appState,
-        // Only the theme mode rebuilds MaterialApp, not every state change.
-        child: ListenableBuilder(
-          listenable: _settings,
-          builder: (BuildContext context, Widget? child) {
-            return MaterialApp(
-              title: 'SUtory',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light,
-              darkTheme: AppTheme.dark,
-              themeMode: _settings.themeMode,
-              initialRoute: AppRoutes.login,
-              routes: AppRoutes.routes,
-              // The snow is drawn above every screen. It is skipped when
-              // the phone asks for fewer animations.
-              builder: (BuildContext context, Widget? child) {
-                final bool showSnow =
-                    _settings.snowEnabled &&
-                    !MediaQuery.of(context).disableAnimations;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[child!, if (showSnow) const Snowfall()],
-                );
-              },
-            );
-          },
+    return ChangeNotifierProvider<AuthController>.value(
+      value: _auth,
+      child: SettingsScope(
+        notifier: _settings,
+        child: AppStateScope(
+          notifier: _appState,
+          // Only the theme mode rebuilds MaterialApp, not every state change.
+          child: ListenableBuilder(
+            listenable: _settings,
+            builder: (BuildContext context, Widget? child) {
+              return MaterialApp(
+                title: 'SUtory',
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.light,
+                darkTheme: AppTheme.dark,
+                themeMode: _settings.themeMode,
+                initialRoute: AppRoutes.login,
+                routes: AppRoutes.routes,
+                // The snow is drawn above every screen. It is skipped when
+                // the phone asks for fewer animations.
+                builder: (BuildContext context, Widget? child) {
+                  final bool showSnow =
+                      _settings.snowEnabled &&
+                      !MediaQuery.of(context).disableAnimations;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[child!, if (showSnow) const Snowfall()],
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );

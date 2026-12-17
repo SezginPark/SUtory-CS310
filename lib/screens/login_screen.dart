@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
-import '../state/app_state_scope.dart';
+import '../services/auth_service.dart';
+import '../state/auth_controller.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
@@ -11,8 +13,9 @@ import '../widgets/auth_switch_text.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/responsive_center.dart';
 
-/// Wireframe 1 - Login. UI only in Step 2.2: a valid form simply opens the
-/// Home Feed, real authentication comes in Step 3.
+/// Wireframe 1 - Login. Signs in with Firebase Authentication. On success
+/// the [AuthGate] opens the main app; on failure the reason is shown above
+/// the button.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -25,6 +28,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
+  bool _busy = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -33,15 +38,29 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _logIn() {
+  Future<void> _logIn() async {
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _autovalidateMode = AutovalidateMode.onUserInteraction);
       return;
     }
-    AppStateScope.read(context)
-      ..signIn(email: _emailController.text.trim().toLowerCase())
-      ..selectTab(0);
-    Navigator.of(context).pushReplacementNamed(AppRoutes.main);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _errorMessage = null;
+    });
+    try {
+      // The AuthGate opens the main app (or the verification screen)
+      // when the login state changes.
+      await context.read<AuthController>().signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -95,7 +114,18 @@ class _LoginScreenState extends State<LoginScreen> {
                       onFieldSubmitted: (String value) => _logIn(),
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    PrimaryButton(label: 'Log In', onPressed: _logIn),
+                    if (_errorMessage != null) ...<Widget>[
+                      Text(
+                        _errorMessage!,
+                        style: context.text.error,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                    PrimaryButton(
+                      label: _busy ? 'Logging in...' : 'Log In',
+                      onPressed: _busy ? null : _logIn,
+                    ),
                     const SizedBox(height: AppSpacing.md),
                     TextButton(
                       onPressed: () {
