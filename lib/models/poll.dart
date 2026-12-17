@@ -14,6 +14,27 @@ class Poll {
     );
   }
 
+  /// A poll read from Firestore, where every user's choice is saved as
+  /// user id -> option index. The choice of [currentUserId] becomes
+  /// [userChoice]; the others are counted in [votes].
+  factory Poll.fromChoices(
+    List<String> options,
+    Map<String, int> choices, {
+    String? currentUserId,
+  }) {
+    final List<int> votes = List<int>.filled(options.length, 0);
+    int? mine;
+    choices.forEach((String userId, int index) {
+      if (index < 0 || index >= options.length) return;
+      if (userId == currentUserId) {
+        mine = index;
+      } else {
+        votes[index]++;
+      }
+    });
+    return Poll(options: options, votes: votes, userChoice: mine);
+  }
+
   static const int minOptions = 2;
   static const int maxOptions = 5;
 
