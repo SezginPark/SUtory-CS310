@@ -1,3 +1,4 @@
+import 'firestore_fields.dart';
 import 'poll.dart';
 import 'post_tag.dart';
 
@@ -55,6 +56,63 @@ class Post {
 
   /// Whether the post shows its "Solved" / "Sold" / "Found" badge.
   bool get showsSolved => isSolved && (tag?.canBeSolved ?? false);
+
+  /// The post as a map for Firestore (`posts/{id}`). The id is the
+  /// document id, so it is not stored inside the map. Votes are not in
+  /// here: every user's vote is saved on its own under `votes.{userId}`
+  /// (and poll choices under `pollVotes.{userId}`), so two people voting
+  /// at the same time do not overwrite each other.
+  Map<String, dynamic> toMap() {
+    return <String, dynamic>{
+      'communityId': communityId,
+      'authorId': authorId,
+      'title': title,
+      'content': content,
+      'createdAt': createdAt,
+      'imageUrl': imageUrl,
+      'tag': tag?.name,
+      'isSolved': isSolved,
+      'isPinned': isPinned,
+      if (poll != null) 'pollOptions': poll!.options,
+    };
+  }
+
+  /// Builds a post from a Firestore map. [currentUserId] decides which
+  /// vote is [userVote]; the other votes are added up in [votes].
+  factory Post.fromMap(
+    String id,
+    Map<String, dynamic>? map, {
+    String? currentUserId,
+  }) {
+    final Map<String, dynamic> data = map ?? const <String, dynamic>{};
+    final ({int others, int mine}) votes = splitVotes(
+      readVotes(data['votes']),
+      currentUserId,
+    );
+    final List<String> pollOptions = readStrings(data['pollOptions']);
+    final String imageUrl = readString(data['imageUrl']);
+    return Post(
+      id: id,
+      communityId: readString(data['communityId']),
+      authorId: readString(data['authorId']),
+      title: readString(data['title']),
+      content: readString(data['content']),
+      createdAt: readDate(data['createdAt']),
+      imageUrl: imageUrl.isEmpty ? null : imageUrl,
+      votes: votes.others,
+      userVote: votes.mine,
+      tag: PostTag.values.asNameMap()[data['tag']],
+      isSolved: data['isSolved'] == true,
+      isPinned: data['isPinned'] == true,
+      poll: pollOptions.length < Poll.minOptions
+          ? null
+          : Poll.fromChoices(
+              pollOptions,
+              readVotes(data['pollVotes']),
+              currentUserId: currentUserId,
+            ),
+    );
+  }
 
   /// Returns a copy with some fields replaced. Pass [removeImage] or
   /// [removeTag] to clear those fields, because `null` means "keep the
