@@ -1,0 +1,109 @@
+import 'dart:async';
+
+import 'package:sutory/models/app_user.dart';
+import 'package:sutory/services/auth_service.dart';
+import 'package:sutory/services/user_service.dart';
+
+/// Password that the fake treats as wrong, to test the error message.
+const String fakeWrongPassword = 'wrongpass';
+
+/// Id the fake gives the account for [email].
+String fakeUid(String email) => 'uid_${email.trim().toLowerCase()}';
+
+/// [AuthService] for tests, so they run without Firebase.
+///
+/// Logging in with any email works (as if the account already existed and
+/// was verified), except with [fakeWrongPassword]. A new account from
+/// [signUp] starts unverified; [reload] marks it verified, as if the user
+/// had opened the link in the email.
+class FakeAuthService implements AuthService {
+  final StreamController<AuthAccount?> _changes =
+      StreamController<AuthAccount?>.broadcast();
+  final Set<String> _signedUpEmails = <String>{};
+
+  AuthAccount? _current;
+
+  /// How many verification emails were "sent".
+  int verificationEmailsSent = 0;
+
+  @override
+  Stream<AuthAccount?> accountChanges() async* {
+    yield _current;
+    yield* _changes.stream;
+  }
+
+  @override
+  AuthAccount? get currentAccount => _current;
+
+  @override
+  Future<AuthAccount> signIn({
+    required String email,
+    required String password,
+  }) async {
+    if (password == fakeWrongPassword) {
+      throw const AuthException('Wrong email or password.');
+    }
+    final bool verified = !_signedUpEmails.contains(email);
+    return _setCurrent(
+      AuthAccount(uid: fakeUid(email), email: email, emailVerified: verified),
+    );
+  }
+
+  @override
+  Future<AuthAccount> signUp({
+    required String email,
+    required String password,
+  }) async {
+    if (_signedUpEmails.contains(email)) {
+      throw const AuthException(
+        'An account with this email already exists. Try logging in.',
+      );
+    }
+    _signedUpEmails.add(email);
+    return _setCurrent(
+      AuthAccount(uid: fakeUid(email), email: email, emailVerified: false),
+    );
+  }
+
+  @override
+  Future<void> sendEmailVerification() async => verificationEmailsSent++;
+
+  @override
+  Future<AuthAccount?> reload() async {
+    final AuthAccount? current = _current;
+    if (current == null) return null;
+    _signedUpEmails.remove(current.email);
+    return _setCurrent(
+      AuthAccount(uid: current.uid, email: current.email, emailVerified: true),
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    _current = null;
+    _changes.add(null);
+  }
+
+  AuthAccount _setCurrent(AuthAccount account) {
+    _current = account;
+    _changes.add(account);
+    return account;
+  }
+}
+
+/// [UserService] for tests that keeps the profiles in a map.
+class FakeUserService implements UserService {
+  FakeUserService([Iterable<AppUser> users = const <AppUser>[]]) {
+    for (final AppUser user in users) {
+      this.users[user.id] = user;
+    }
+  }
+
+  final Map<String, AppUser> users = <String, AppUser>{};
+
+  @override
+  Future<AppUser?> getUser(String uid) async => users[uid];
+
+  @override
+  Future<void> saveUser(AppUser user) async => users[user.id] = user;
+}

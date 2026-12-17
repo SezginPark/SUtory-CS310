@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'screens/auth_gate.dart';
 import 'screens/community_screen.dart';
 import 'screens/event_form_screen.dart';
-import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/notification_settings_screen.dart';
 import 'screens/notifications_screen.dart';
@@ -22,6 +22,8 @@ import 'widgets/app_bottom_nav.dart';
 class AppRoutes {
   AppRoutes._();
 
+  /// First screen: the [AuthGate], which shows Login when nobody is
+  /// signed in.
   static const String login = '/';
   static const String signUp = '/signup';
 
@@ -30,7 +32,7 @@ class AppRoutes {
 
   static Map<String, WidgetBuilder> get routes {
     return <String, WidgetBuilder>{
-      login: (BuildContext context) => const LoginScreen(),
+      login: (BuildContext context) => const AuthGate(),
       signUp: (BuildContext context) => const SignUpScreen(),
       main: (BuildContext context) => const MainShell(),
     };

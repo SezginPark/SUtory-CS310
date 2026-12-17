@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
 import '../state/app_state_scope.dart';
+import '../state/auth_controller.dart';
 import '../state/settings_controller.dart';
 import '../state/settings_scope.dart';
 import '../theme/app_spacing.dart';
@@ -15,8 +17,12 @@ import '../widgets/segmented_control.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  void _logOut(BuildContext context) {
+  /// Signs out of Firebase, then goes back to Login. The whole screen stack
+  /// is removed, so Back cannot return to the app.
+  Future<void> _logOut(BuildContext context) async {
     AppStateScope.read(context).selectTab(0);
+    await context.read<AuthController>().signOut();
+    if (!context.mounted) return;
     AppRoutes.logOut(context);
   }
 

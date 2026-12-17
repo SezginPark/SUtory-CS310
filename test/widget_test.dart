@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
+import 'package:sutory/models/app_user.dart';
 import 'package:sutory/screens/community_screen.dart';
 import 'package:sutory/screens/notification_settings_screen.dart';
 import 'package:sutory/screens/notifications_screen.dart';
@@ -18,6 +19,26 @@ import 'package:sutory/widgets/post_card.dart';
 import 'package:sutory/widgets/segmented_control.dart';
 import 'package:sutory/widgets/snowfall.dart';
 
+import 'fakes/fake_auth.dart';
+
+/// The app with fake login services, so tests run without Firebase. The
+/// account used by [logIn] already has a profile named night_owl, like the
+/// placeholder user in the sample data.
+SutoryApp testApp({SettingsController? settings}) {
+  return SutoryApp(
+    settings: settings,
+    authService: FakeAuthService(),
+    userService: FakeUserService(<AppUser>[
+      AppUser(
+        id: fakeUid('student@sabanciuniv.edu'),
+        username: 'night_owl',
+        email: 'student@sabanciuniv.edu',
+        joinedAt: DateTime(2026, 10, 5),
+      ),
+    ]),
+  );
+}
+
 /// Starts the app on a phone-sized screen.
 Future<void> pumpApp(
   WidgetTester tester, {
@@ -26,7 +47,7 @@ Future<void> pumpApp(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const SutoryApp());
+  await tester.pumpWidget(testApp());
   await tester.pumpAndSettle();
 }
 
@@ -147,6 +168,22 @@ void main() {
     expect(find.text('Anyone selling a used calculator?'), findsNothing);
   });
 
+  testWidgets('wrong password shows a message and stays on Login', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'student@sabanciuniv.edu',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), fakeWrongPassword);
+    await tester.tap(find.text('Log In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wrong email or password.'), findsOneWidget);
+    expect(find.byType(PostCard), findsNothing);
+  });
+
   testWidgets('home feed switches between joined and all communities', (
     WidgetTester tester,
   ) async {
@@ -186,7 +223,12 @@ void main() {
     await tapVisible(tester, find.text('Sign Up'));
     expect(find.text('Account created'), findsOneWidget);
 
+    // The new account must verify its email before it can use the app.
     await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verify your email'), findsOneWidget);
+
+    await tester.tap(find.text("I've verified my email"));
     await tester.pumpAndSettle();
     expect(find.byType(PostCard), findsWidgets);
   });
@@ -209,6 +251,8 @@ void main() {
     expect(find.textContaining('Alumni badge'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("I've verified my email"));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
@@ -473,7 +517,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     await tester.pumpWidget(
-      SutoryApp(settings: SettingsController(snowEnabled: true)),
+      testApp(settings: SettingsController(snowEnabled: true)),
     );
     await tester.pumpAndSettle();
     expect(find.byType(Snowfall), findsNothing);
