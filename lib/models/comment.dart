@@ -1,3 +1,5 @@
+import 'firestore_fields.dart';
+
 /// A comment under a post. A comment with a [parentId] is a reply and is
 /// shown indented under its parent comment.
 class Comment {
@@ -30,6 +32,46 @@ class Comment {
 
   /// When the author last edited the comment, or null if it was never edited.
   final DateTime? editedAt;
+
+  /// The comment as a map for Firestore (`comments/{id}`). The id is the
+  /// document id. Like posts, every user's vote is saved on its own under
+  /// `votes.{userId}`, so votes are not in here.
+  Map<String, dynamic> toMap() {
+    return <String, dynamic>{
+      'postId': postId,
+      'authorId': authorId,
+      'content': content,
+      'createdAt': createdAt,
+      'parentId': parentId,
+      'editedAt': editedAt,
+    };
+  }
+
+  /// Builds a comment from a Firestore map. [currentUserId] decides which
+  /// vote is [userVote]; the other votes are added up in [votes].
+  factory Comment.fromMap(
+    String id,
+    Map<String, dynamic>? map, {
+    String? currentUserId,
+  }) {
+    final Map<String, dynamic> data = map ?? const <String, dynamic>{};
+    final ({int others, int mine}) votes = splitVotes(
+      readVotes(data['votes']),
+      currentUserId,
+    );
+    final String parentId = readString(data['parentId']);
+    return Comment(
+      id: id,
+      postId: readString(data['postId']),
+      authorId: readString(data['authorId']),
+      content: readString(data['content']),
+      createdAt: readDate(data['createdAt']),
+      parentId: parentId.isEmpty ? null : parentId,
+      votes: votes.others,
+      userVote: votes.mine,
+      editedAt: readOptionalDate(data['editedAt']),
+    );
+  }
 
   int get score => votes + userVote;
 
