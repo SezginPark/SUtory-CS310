@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
 import '../models/app_user.dart';
 import '../models/community.dart';
 import '../state/app_state.dart';
@@ -147,8 +146,8 @@ class MembersScreen extends StatelessWidget {
                 _PersonRow(
                   user: user,
                   isAdmin: community.isAdmin(user.id),
-                  isYou: user.id == SampleData.currentUserId,
-                  trailing: user.id == SampleData.currentUserId
+                  isYou: user.id == state.currentUserId,
+                  trailing: user.id == state.currentUserId
                       ? null
                       : _MemberMenu(
                           user: user,

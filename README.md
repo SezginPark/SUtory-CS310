@@ -30,8 +30,8 @@ SUtory aims to fill this gap with a simple, campus-only space where:
 | Step | Description | Status |
 |------|-------------|--------|
 | 2.1 | Wireframes and navigation flow | ✅ Done |
-| 2.x | UI implementation | 🚧 In progress |
-| 3 | Authentication and backend integration | ⏳ Planned |
+| 2.2 | UI implementation | ✅ Done |
+| 3 | Authentication and Firebase data | ✅ Done |
 
 The wireframes are available in this repository as `SUtory_Wireframes_Koyu_v2.pdf`.
 
@@ -48,7 +48,38 @@ flutter pub get
 flutter run
 ```
 
-Start an Android emulator first. Login and sign-up are UI only in this step: enter any email ending in `@sabanciuniv.edu` and any password.
+Start an Android emulator first, then run `flutter run`.
+
+Sign up with an email ending in `@sabanciuniv.edu` (or `@alumni.sabanciuniv.edu`) and open the verification link sent to that address (check the spam folder). Then tap "I've verified my email" in the app.
+
+To run the tests:
+
+```bash
+flutter test
+```
+
+The tests use fake services, so they do not need Firebase or an internet connection.
+
+## Firebase setup
+
+The app uses the Firebase project `sutory-cs310`:
+
+- **Firebase Authentication** with email and password, for sign up, login and logout.
+- **Cloud Firestore** for the data:
+  - `users/{uid}`: profile (username, email, join date, karma) and the phone's push notification token.
+  - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. If the database is empty, the app adds the starting communities the first time someone logs in, and that user becomes the admin of the sample clubs.
+  - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id.
+  - `notifications/{id}`: notifications for comments, replies and upvotes.
+- **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.
+
+The configuration files needed to run the app are committed on purpose, so the app runs without extra setup: `lib/firebase_options.dart`, `android/app/google-services.json` and `firebase.json`. They only identify the Firebase project and are not secret. Access to the data is protected by the security rules in `firestore.rules`. No private keys or service account files are in this repository.
+
+To use your own Firebase project instead:
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/), enable **Email/Password** sign-in and create a **Firestore** database.
+2. Install the tools: `npm install -g firebase-tools` and `dart pub global activate flutterfire_cli`.
+3. Run `firebase login`, then `flutterfire configure` in the project folder and choose your project and Android.
+4. Deploy the security rules: `firebase deploy --only firestore:rules`.
 
 ## Team
 

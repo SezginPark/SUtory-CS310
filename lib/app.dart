@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
 import 'services/auth_service.dart';
+import 'services/community_service.dart';
 import 'services/post_service.dart';
 import 'services/push_service.dart';
 import 'services/user_service.dart';
@@ -24,6 +25,7 @@ class SutoryApp extends StatefulWidget {
     this.authService,
     this.userService,
     this.postService,
+    this.communityService,
   });
 
   /// Settings loaded in `main`. Tests leave it out and get the defaults.
@@ -39,6 +41,10 @@ class SutoryApp extends StatefulWidget {
   /// they keep running on the sample data.
   final PostService? postService;
 
+  /// Where communities and their members are saved. Like [postService],
+  /// tests with a fake [authService] get none unless they pass one.
+  final CommunityService? communityService;
+
   @override
   State<SutoryApp> createState() => _SutoryAppState();
 }
@@ -51,6 +57,9 @@ class _SutoryAppState extends State<SutoryApp> {
   late final AppState _appState = AppState(
     postService:
         widget.postService ?? (_usesFirebase ? FirestorePostService() : null),
+    communityService:
+        widget.communityService ??
+        (_usesFirebase ? FirestoreCommunityService() : null),
     pushService: _usesFirebase ? FirebasePushService() : null,
     loadUser: _userService.getUser,
   );

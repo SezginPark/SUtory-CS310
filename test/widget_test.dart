@@ -12,6 +12,7 @@ import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
+import 'package:sutory/widgets/community_tile.dart';
 import 'package:sutory/widgets/event_card.dart';
 import 'package:sutory/widgets/official_badge.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
@@ -22,13 +23,18 @@ import 'package:sutory/widgets/segmented_control.dart';
 import 'package:sutory/widgets/snowfall.dart';
 
 import 'fakes/fake_auth.dart';
+import 'fakes/fake_community.dart';
 
 /// The app with fake login services, so tests run without Firebase. The
 /// account used by [logIn] already has a profile named night_owl, like the
 /// placeholder user in the sample data.
-SutoryApp testApp({SettingsController? settings}) {
+SutoryApp testApp({
+  SettingsController? settings,
+  FakeCommunityService? communityService,
+}) {
   return SutoryApp(
     settings: settings,
+    communityService: communityService,
     authService: FakeAuthService(),
     userService: FakeUserService(<AppUser>[
       AppUser(
@@ -45,11 +51,12 @@ SutoryApp testApp({SettingsController? settings}) {
 Future<void> pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
+  FakeCommunityService? communityService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(testApp());
+  await tester.pumpWidget(testApp(communityService: communityService));
   await tester.pumpAndSettle();
 }
 
@@ -1439,4 +1446,94 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  group('communities from the database', () {
+    Finder tileOf(String name) => find.widgetWithText(CommunityTile, name);
+    Finder inTile(String name, Finder finder) =>
+        find.descendant(of: tileOf(name), matching: finder);
+
+    Future<void> openCommunities(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.groups_outlined));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the first login fills an empty database', (
+      WidgetTester tester,
+    ) async {
+      final FakeCommunityService service = FakeCommunityService();
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      expect(service.seedCount, 1);
+      expect(service.docs.keys, contains('c_courses'));
+      expect(find.text('su/Courses'), findsOneWidget);
+    });
+
+    testWidgets('Join is saved for the user and updates the member count', (
+      WidgetTester tester,
+    ) async {
+      final FakeCommunityService service = FakeCommunityService();
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      final String uid = fakeUid('student@sabanciuniv.edu');
+      await tester.tap(inTile('su/Events', find.text('Join')));
+      await tester.pumpAndSettle();
+
+      expect(service.membersOf('c_events'), contains(uid));
+      expect(inTile('su/Events', find.text('Joined')), findsOneWidget);
+      expect(
+        inTile('su/Events', find.textContaining('911 members')),
+        findsOneWidget,
+      );
+
+      // Leave again.
+      await tester.tap(inTile('su/Events', find.text('Joined')));
+      await tester.pumpAndSettle();
+      expect(service.membersOf('c_events'), isNot(contains(uid)));
+      expect(
+        inTile('su/Events', find.textContaining('910 members')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failed Join is undone and explained', (
+      WidgetTester tester,
+    ) async {
+      final FakeCommunityService service = FakeCommunityService();
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      service.failNextWrite = 'No connection. Check your internet.';
+      await tester.tap(inTile('su/Events', find.text('Join')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No connection. Check your internet.'), findsOneWidget);
+      expect(inTile('su/Events', find.text('Join')), findsOneWidget);
+      expect(
+        service.membersOf('c_events'),
+        isNot(contains(fakeUid('student@sabanciuniv.edu'))),
+      );
+    });
+
+    testWidgets('a loading error shows Try again', (WidgetTester tester) async {
+      final FakeCommunityService service = FakeCommunityService()
+        ..failLoading = 'No connection. Check your internet.';
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      expect(find.text('No connection. Check your internet.'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+
+      service.failLoading = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('su/Courses'), findsOneWidget);
+    });
+  });
 }

@@ -9,6 +9,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/community_tile.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/load_error.dart';
 import '../widgets/pill_tabs.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
@@ -40,7 +41,14 @@ class _SearchScreenState extends State<SearchScreen> {
     final List<Community> communities = _filter == SearchFilter.posts
         ? const <Community>[]
         : state.searchCommunities(query);
-    final bool nothingFound = posts.isEmpty && communities.isEmpty;
+    // Communities come from the database: while they load (or if loading
+    // failed) the Communities part shows a spinner or the error instead.
+    final bool showCommunities = _filter != SearchFilter.posts;
+    final LoadStatus communitiesStatus = state.communitiesStatus;
+    final bool communitiesPending =
+        showCommunities && communitiesStatus != LoadStatus.ready;
+    final bool nothingFound =
+        posts.isEmpty && communities.isEmpty && !communitiesPending;
 
     return ResponsiveCenter(
       child: ListView(
@@ -64,6 +72,13 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
+          if (communitiesPending && communitiesStatus == LoadStatus.loading)
+            const LoadingIndicator(),
+          if (communitiesPending && communitiesStatus == LoadStatus.error)
+            LoadError(
+              message: state.communitiesError ?? 'Could not load communities.',
+              onRetry: state.reloadCommunities,
+            ),
           if (nothingFound)
             EmptyState(
               icon: Icons.search_off_rounded,

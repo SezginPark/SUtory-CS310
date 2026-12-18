@@ -11,6 +11,7 @@ import '../models/poll.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
+import '../services/community_service.dart';
 import '../services/post_service.dart';
 import '../services/push_service.dart';
 
@@ -31,6 +32,10 @@ enum FeedScope {
   const FeedScope(this.label);
   final String label;
 }
+
+/// Where data loaded from the database is: still loading, ready to show,
+/// or failed with an error message.
+enum LoadStatus { loading, ready, error }
 
 /// What the search screen shows.
 enum SearchFilter {
@@ -54,9 +59,11 @@ class AppState extends ChangeNotifier {
   AppState({
     DateTime? now,
     PostService? postService,
+    CommunityService? communityService,
     PushService? pushService,
     Future<AppUser?> Function(String userId)? loadUser,
   }) : _postService = postService,
+       _communityService = communityService,
        _pushService = pushService,
        _loadUser = loadUser {
     final DateTime start = now ?? DateTime.now();
@@ -132,13 +139,19 @@ class AppState extends ChangeNotifier {
 
   /// Called after login. Makes [profile] the current user and starts
   /// listening to the posts, comments and the user's notifications in
-  /// Firestore, so a new post shows up on every phone right away. Does
-  /// nothing without a [PostService].
+  /// Firestore, so a new post shows up on every phone right away. The
+  /// communities are loaded from Firestore too. Does nothing without a
+  /// [PostService] or a [CommunityService].
   void connectUser(AppUser profile) {
-    final PostService? service = _postService;
-    if (service == null) return;
+    if (_postService == null && _communityService == null) return;
     _userId = profile.id;
     _putUser(profile);
+    _connectCommunities(profile.id);
+    final PostService? service = _postService;
+    if (service == null) {
+      notifyListeners();
+      return;
+    }
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
@@ -325,6 +338,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _communitiesSubscription?.cancel();
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
@@ -382,8 +396,7 @@ class AppState extends ChangeNotifier {
 
   /// Whether the current user runs the community.
   bool isAdminOf(String communityId) {
-    return communityById(communityId)?.isAdmin(SampleData.currentUserId) ??
-        false;
+    return communityById(communityId)?.isAdmin(currentUserId) ?? false;
   }
 
   /// Communities the user can write a post in: every public one, and the
@@ -396,7 +409,15 @@ class AppState extends ChangeNotifier {
   /// Joins the community, or leaves it if the user already joined. For a
   /// private community the user is not in, it sends a join request to the
   /// admins instead, or takes the request back.
-  void toggleJoin(String communityId) {
+  ///
+  /// The screen changes right away. When the communities come from
+  /// Firestore the change is then saved there; if that fails it is undone
+  /// and the future gives the error message to show. Otherwise it gives
+  /// null.
+  Future<String?> toggleJoin(String communityId) async {
+    final Community? before = communityById(communityId);
+    if (before == null) return null;
+    final String userId = currentUserId;
     _updateCommunity(communityId, (Community community) {
       if (community.isPrivate && !community.isJoined) {
         return community.copyWith(isRequested: !community.isRequested);
@@ -406,6 +427,35 @@ class AppState extends ChangeNotifier {
         memberCount: community.memberCount + (community.isJoined ? -1 : 1),
       );
     });
+    final CommunityService? service = _connectedCommunityService;
+    if (service == null) return null;
+    try {
+      if (before.isPrivate && !before.isJoined) {
+        await service.setRequested(communityId, userId, !before.isRequested);
+      } else {
+        await service.setMember(communityId, userId, !before.isJoined);
+      }
+      return null;
+    } catch (error) {
+      if (_disposed) return null;
+      // Undo, unless Firestore already sent a newer state.
+      final Community? now = communityById(communityId);
+      if (now != null &&
+          (now.isJoined != before.isJoined ||
+              now.isRequested != before.isRequested)) {
+        _updateCommunity(
+          communityId,
+          (Community community) => community.copyWith(
+            isJoined: before.isJoined,
+            isRequested: before.isRequested,
+            memberCount: before.memberCount,
+          ),
+        );
+      }
+      return error is CommunityException
+          ? error.message
+          : 'Could not save. Please try again.';
+    }
   }
 
   // ------------------------------------------------- members and admins
@@ -416,7 +466,7 @@ class AppState extends ChangeNotifier {
     final Community? community = communityById(communityId);
     if (community == null) return <AppUser>[];
     final Set<String> ids = <String>{
-      if (community.isJoined) SampleData.currentUserId,
+      if (community.isJoined) currentUserId,
       ...community.adminIds,
       ...community.memberIds,
     };
@@ -444,6 +494,13 @@ class AppState extends ChangeNotifier {
     required bool accept,
   }) {
     if (!isAdminOf(communityId)) return;
+    if (communityById(communityId)?.requestIds.contains(userId) ?? false) {
+      _saveCommunity(
+        (CommunityService service) => accept
+            ? service.setMember(communityId, userId, true)
+            : service.setRequested(communityId, userId, false),
+      );
+    }
     _updateCommunity(communityId, (Community community) {
       if (!community.requestIds.contains(userId)) return community;
       return community.copyWith(
@@ -469,6 +526,10 @@ class AppState extends ChangeNotifier {
       ).any((AppUser user) => user.id == userId);
       if (!isMember || community.isAdmin(userId) == admin) return community;
       if (!admin && community.adminIds.length == 1) return community;
+      _saveCommunity(
+        (CommunityService service) =>
+            service.setAdmin(communityId, userId, admin),
+      );
       return community.copyWith(
         adminIds: admin
             ? <String>[...community.adminIds, userId]
@@ -483,11 +544,15 @@ class AppState extends ChangeNotifier {
   /// Removes another member from the community. Only admins can do this,
   /// and admins have to lose their role first.
   void removeMember(String communityId, String userId) {
-    if (!isAdminOf(communityId) || userId == SampleData.currentUserId) return;
+    if (!isAdminOf(communityId) || userId == currentUserId) return;
     _updateCommunity(communityId, (Community community) {
       if (!community.memberIds.contains(userId) || community.isAdmin(userId)) {
         return community;
       }
+      _saveCommunity(
+        (CommunityService service) =>
+            service.setMember(communityId, userId, false),
+      );
       return community.copyWith(
         memberIds: <String>[
           for (final String id in community.memberIds)
@@ -507,6 +572,117 @@ class AppState extends ChangeNotifier {
         if (community.id == communityId) update(community) else community,
     ];
     notifyListeners();
+  }
+
+  // ------------------------------------------- communities in firestore
+
+  final CommunityService? _communityService;
+  StreamSubscription<List<Community>>? _communitiesSubscription;
+
+  /// Whether the communities are loading, ready or failed to load. Without
+  /// a [CommunityService] (in the tests) they are always ready.
+  LoadStatus get communitiesStatus => _communitiesStatus;
+  LoadStatus _communitiesStatus = LoadStatus.ready;
+
+  /// Message to show when [communitiesStatus] is [LoadStatus.error].
+  String? get communitiesError => _communitiesError;
+  String? _communitiesError;
+
+  /// The service, once a user is logged in and the communities come from
+  /// Firestore.
+  CommunityService? get _connectedCommunityService =>
+      isConnected ? _communityService : null;
+
+  /// Starts loading the communities from Firestore for [userId]. If the
+  /// database has no communities yet, the sample communities are added
+  /// first. From then on every change (a new member, a Join on another
+  /// phone) replaces the list.
+  void _connectCommunities(String userId) {
+    final CommunityService? service = _communityService;
+    if (service == null) return;
+    _communitiesSubscription?.cancel();
+    _communitiesSubscription = null;
+    _communities = <Community>[];
+    _communitiesStatus = LoadStatus.loading;
+    _communitiesError = null;
+    unawaited(_startCommunities(service, userId));
+  }
+
+  Future<void> _startCommunities(
+    CommunityService service,
+    String userId,
+  ) async {
+    try {
+      await service.seedIfEmpty(_seedCommunities(userId));
+    } catch (error) {
+      if (!_disposed && _userId == userId) _onCommunitiesError(error);
+      return;
+    }
+    // Another user may have logged in while the seed was running.
+    if (_disposed || _userId != userId) return;
+    _communitiesSubscription = service.watchCommunities(userId: userId).listen((
+      List<Community> communities,
+    ) {
+      _communities = communities;
+      _communitiesStatus = LoadStatus.ready;
+      _communitiesError = null;
+      notifyListeners();
+    }, onError: _onCommunitiesError);
+  }
+
+  void _onCommunitiesError(Object error) {
+    _onRemoteError(error);
+    _communitiesStatus = LoadStatus.error;
+    _communitiesError = error is CommunityException
+        ? error.message
+        : 'Could not load communities. Check your connection and try again.';
+    notifyListeners();
+  }
+
+  /// Loads the communities again after an error ("Try again").
+  void reloadCommunities() {
+    final String? userId = _userId;
+    if (userId == null || _communityService == null) return;
+    _connectCommunities(userId);
+    notifyListeners();
+  }
+
+  /// The sample communities, as the first data of a new database. The user
+  /// who fills the database takes the place of the sample user, so they
+  /// can try the admin features (for example accepting join requests).
+  List<Community> _seedCommunities(String userId) {
+    String swap(String id) => id == SampleData.currentUserId ? userId : id;
+    return <Community>[
+      for (final Community community in SampleData.communities())
+        Community(
+          id: community.id,
+          name: community.name,
+          description: community.description,
+          memberCount: community.memberCount,
+          isOfficial: community.isOfficial,
+          isPrivate: community.isPrivate,
+          adminIds: <String>[
+            for (final String id in community.adminIds) swap(id),
+          ],
+          memberIds: <String>[
+            for (final String id in community.memberIds) swap(id),
+            if (community.isAdmin(SampleData.currentUserId) &&
+                !community.memberIds.contains(SampleData.currentUserId))
+              userId,
+          ],
+          requestIds: <String>[
+            for (final String id in community.requestIds) swap(id),
+          ],
+        ),
+    ];
+  }
+
+  /// Saves a change of a community without waiting for it. The screen
+  /// already shows the change, and the next snapshot brings the saved one.
+  void _saveCommunity(Future<void> Function(CommunityService service) write) {
+    final CommunityService? service = _connectedCommunityService;
+    if (service == null) return;
+    unawaited(_runSave(() => write(service)));
   }
 
   // -------------------------------------------------------------- events

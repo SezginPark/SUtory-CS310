@@ -15,6 +15,7 @@ import '../widgets/app_bottom_nav.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/event_card.dart';
 import '../widgets/join_button.dart';
+import '../widgets/load_error.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
@@ -22,6 +23,7 @@ import '../widgets/private_badge.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/segmented_control.dart';
 import '../widgets/share_sheet.dart';
+import 'communities_screen.dart';
 
 /// The two parts of an official club's page.
 enum _ClubTab { posts, events }
@@ -62,6 +64,23 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final AppState state = AppStateScope.of(context);
     final Community? community = state.communityById(widget.communityId);
 
+    if (community == null &&
+        state.communitiesStatus != LoadStatus.ready) {
+      // Still loading from the database, or loading failed.
+      return Scaffold(
+        appBar: AppBar(title: const Text('Community')),
+        body: state.communitiesStatus == LoadStatus.loading
+            ? const LoadingIndicator()
+            : Center(
+                child: LoadError(
+                  message:
+                      state.communitiesError ?? 'Could not load communities.',
+                  onRetry: state.reloadCommunities,
+                ),
+              ),
+      );
+    }
+
     if (community == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Community')),
@@ -84,7 +103,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         _CommunityHeader(
           community: community,
           isAdmin: state.isAdminOf(community.id),
-          onJoinPressed: () => state.toggleJoin(community.id),
+          onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
         ),
       ),
       if (!community.canSeePosts)
