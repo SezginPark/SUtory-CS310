@@ -18,6 +18,7 @@ import '../widgets/join_button.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
+import '../widgets/private_badge.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/segmented_control.dart';
 import '../widgets/share_sheet.dart';
@@ -73,7 +74,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
       );
     }
 
-    final bool showEvents = community.isOfficial && _clubTab == _ClubTab.events;
+    final bool showEvents =
+        community.isOfficial &&
+        community.canSeePosts &&
+        _clubTab == _ClubTab.events;
 
     final List<Widget> items = <Widget>[
       _padded(
@@ -83,7 +87,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
           onJoinPressed: () => state.toggleJoin(community.id),
         ),
       ),
-      if (community.isOfficial)
+      if (!community.canSeePosts)
+        _LockedMessage(isRequested: community.isRequested)
+      else if (community.isOfficial)
         _padded(
           SegmentedControl<_ClubTab>(
             value: _clubTab,
@@ -104,7 +110,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ),
       if (showEvents)
         ..._eventItems(state, community)
-      else
+      else if (community.canSeePosts)
         ..._postItems(state, community),
     ];
 
@@ -137,6 +143,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   /// "+" for a new post, or for a new event on the Events tab. Only admins
   /// can add events, so other members see no button there.
   Widget? _fab(AppState state, Community community, bool showEvents) {
+    if (!community.canSeePosts) return null;
     if (!showEvents) {
       return FloatingActionButton(
         heroTag: 'community-new-post',
@@ -252,6 +259,10 @@ class _CommunityHeader extends StatelessWidget {
                   const SizedBox(width: 6),
                   const OfficialBadge(size: 20),
                 ],
+                if (community.isPrivate) ...<Widget>[
+                  const SizedBox(width: 6),
+                  const PrivateBadge(size: 18),
+                ],
               ],
             ),
             if (community.isOfficial) ...<Widget>[
@@ -262,6 +273,13 @@ class _CommunityHeader extends StatelessWidget {
                   color: context.palette.accent,
                   fontWeight: FontWeight.w600,
                 ),
+              ),
+            ],
+            if (community.isPrivate) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(
+                'Private community',
+                style: context.text.meta.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
             const SizedBox(height: AppSpacing.xs),
@@ -277,6 +295,8 @@ class _CommunityHeader extends StatelessWidget {
               children: <Widget>[
                 JoinButton(
                   isJoined: community.isJoined,
+                  isPrivate: community.isPrivate,
+                  isRequested: community.isRequested,
                   onPressed: onJoinPressed,
                 ),
                 _InviteButton(community: community),
@@ -286,6 +306,25 @@ class _CommunityHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shown instead of the posts of a private community the user is not in.
+class _LockedMessage extends StatelessWidget {
+  const _LockedMessage({required this.isRequested});
+
+  final bool isRequested;
+
+  @override
+  Widget build(BuildContext context) {
+    return EmptyState(
+      icon: Icons.lock_outline_rounded,
+      message: isRequested
+          ? 'Your request was sent. You will see the posts once an admin '
+                'accepts it.'
+          : 'This community is private. Tap Request to ask the admins to '
+                'let you in.',
     );
   }
 }

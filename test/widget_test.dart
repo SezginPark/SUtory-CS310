@@ -17,6 +17,7 @@ import 'package:sutory/widgets/official_badge.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
+import 'package:sutory/widgets/private_badge.dart';
 import 'package:sutory/widgets/segmented_control.dart';
 import 'package:sutory/widgets/snowfall.dart';
 
@@ -969,6 +970,56 @@ void main() {
     expect(find.byType(CommunityScreen), findsOneWidget);
     expect(find.text("You're already in su/Courses"), findsOneWidget);
     expect(find.text('Joined'), findsOneWidget);
+  });
+
+  testWidgets('private communities need a request to join', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('su/Chess Society'));
+    expect(find.byType(PrivateBadge), findsWidgets);
+
+    await tester.tap(find.text('su/Chess Society'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private community'), findsOneWidget);
+    expect(find.textContaining('This community is private'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tester.tap(find.text('Request'));
+    await tester.pumpAndSettle();
+    expect(find.text('Requested'), findsOneWidget);
+    expect(find.textContaining('Your request was sent'), findsOneWidget);
+
+    // Tapping again takes the request back.
+    await tester.tap(find.text('Requested'));
+    await tester.pumpAndSettle();
+    expect(find.text('Request'), findsOneWidget);
+  });
+
+  testWidgets('an invite to a private community sends a request', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Join with a link'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'sutory.app/join/c_chess',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text('Request sent to su/Chess Society'), findsOneWidget);
+    expect(find.text('Requested'), findsOneWidget);
   });
 
   testWidgets('saved posts show up on the profile', (

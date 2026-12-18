@@ -64,7 +64,8 @@ class _MainShellState extends State<MainShell> {
   }
 
   /// Link icon on the Communities tab: paste an invite link, join that
-  /// community and open its page.
+  /// community and open its page. A private community gets a join request
+  /// instead.
   Future<void> _joinWithLink() async {
     final String? communityId = await showDialog<String>(
       context: context,
@@ -74,18 +75,21 @@ class _MainShellState extends State<MainShell> {
     final AppState state = AppStateScope.read(context);
     final Community? community = state.communityById(communityId);
     if (community == null) return;
-    if (!community.isJoined) state.toggleJoin(communityId);
+    final String name = community.displayName;
+    final String message;
+    if (community.isJoined) {
+      message = "You're already in $name";
+    } else if (community.isPrivate) {
+      if (!community.isRequested) state.toggleJoin(communityId);
+      message = 'Request sent to $name';
+    } else {
+      state.toggleJoin(communityId);
+      message = 'You joined $name';
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(
-            community.isJoined
-                ? "You're already in ${community.displayName}"
-                : 'You joined ${community.displayName}',
-          ),
-          duration: const Duration(seconds: 2),
-        ),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
       );
     AppRoutes.openCommunity(context, communityId);
   }
