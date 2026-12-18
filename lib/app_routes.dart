@@ -4,6 +4,7 @@ import 'screens/auth_gate.dart';
 import 'screens/community_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/main_shell.dart';
+import 'screens/members_screen.dart';
 import 'screens/notification_settings_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/post_detail_screen.dart';
@@ -82,6 +83,17 @@ class AppRoutes {
     );
   }
 
+  /// "Members" on a community page -> join requests and roles (admins).
+  static Future<void> openMembers(BuildContext context, String communityId) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return MembersScreen(communityId: communityId);
+        },
+      ),
+    );
+  }
+
   /// Bell in the app bar -> Notifications.
   static Future<void> openNotifications(BuildContext context) {
     return Navigator.of(context).push(
@@ -95,8 +107,7 @@ class AppRoutes {
   static Future<void> openNotificationSettings(BuildContext context) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) =>
-            const NotificationSettingsScreen(),
+        builder: (BuildContext context) => const NotificationSettingsScreen(),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
@@ -16,6 +17,7 @@ import 'package:sutory/widgets/official_badge.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
+import 'package:sutory/widgets/private_badge.dart';
 import 'package:sutory/widgets/segmented_control.dart';
 import 'package:sutory/widgets/snowfall.dart';
 
@@ -49,6 +51,49 @@ Future<void> pumpApp(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(testApp());
   await tester.pumpAndSettle();
+}
+
+/// Answers the phone's share menu in tests and returns the texts sent to
+/// it.
+List<String> mockShareMenu(WidgetTester tester) {
+  const MethodChannel channel = MethodChannel(
+    'dev.fluttercommunity.plus/share',
+  );
+  final List<String> texts = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+    MethodCall call,
+  ) async {
+    texts.add((call.arguments as Map<Object?, Object?>)['text']! as String);
+    return 'dev.fluttercommunity.plus/share/success';
+  });
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      null,
+    ),
+  );
+  return texts;
+}
+
+/// Catches what is copied to the clipboard in tests.
+List<String> mockClipboard(WidgetTester tester) {
+  final List<String> texts = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (MethodCall call) async {
+      if (call.method == 'Clipboard.setData') {
+        texts.add((call.arguments as Map<Object?, Object?>)['text']! as String);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  return texts;
 }
 
 /// Fills the login form with valid values and opens the Home Feed.
@@ -804,6 +849,233 @@ void main() {
     expect(find.text('@night_owl'), findsOneWidget);
   });
 
+  testWidgets('a post can be shared or its link copied', (
+    WidgetTester tester,
+  ) async {
+    final List<String> shared = mockShareMenu(tester);
+    final List<String> copied = mockClipboard(tester);
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder share = find.descendant(
+      of: find.widgetWithText(PostCard, 'Best CS310 resources?'),
+      matching: find.byTooltip('Share'),
+    );
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(find.text('Share post'), findsOneWidget);
+    expect(find.text('https://sutory.app/p/p_resources'), findsOneWidget);
+
+    await tester.tap(find.text('Copy link'));
+    await tester.pumpAndSettle();
+    expect(copied, <String>['https://sutory.app/p/p_resources']);
+    expect(find.text('Link copied'), findsOneWidget);
+    expect(find.text('Share post'), findsNothing);
+
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share via…'));
+    await tester.pumpAndSettle();
+    expect(shared, <String>[
+      '"Best CS310 resources?" in su/Courses on SUtory\n'
+          'https://sutory.app/p/p_resources',
+    ]);
+  });
+
+  testWidgets('community pages share an invite link', (
+    WidgetTester tester,
+  ) async {
+    final List<String> shared = mockShareMenu(tester);
+    final List<String> copied = mockClipboard(tester);
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Courses'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Invite'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invite to su/Courses'), findsOneWidget);
+    await tester.tap(find.text('Copy link'));
+    await tester.pumpAndSettle();
+    expect(copied, <String>['https://sutory.app/join/c_courses']);
+
+    await tester.tap(find.text('Invite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share via…'));
+    await tester.pumpAndSettle();
+    expect(shared.single, startsWith('Join su/Courses on SUtory'));
+  });
+
+  testWidgets('pasting an invite link joins the community', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Join with a link'));
+    await tester.pumpAndSettle();
+
+    final Finder field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    final Finder join = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Join'),
+    );
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.text('Paste the link first'), findsOneWidget);
+
+    await tester.enterText(field, 'https://example.com/join/c_events');
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.text('This is not a SUtory invite link'), findsOneWidget);
+
+    await tester.enterText(field, 'sutory.app/join/c_missing');
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.text('This community does not exist anymore'), findsOneWidget);
+
+    await tester.enterText(field, 'https://sutory.app/join/c_events');
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text('You joined su/Events'), findsOneWidget);
+    expect(find.text('Joined'), findsOneWidget);
+  });
+
+  testWidgets('an invite to a joined community just opens it', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Join with a link'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'sutory.app/join/c_courses',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text("You're already in su/Courses"), findsOneWidget);
+    expect(find.text('Joined'), findsOneWidget);
+  });
+
+  testWidgets('private communities need a request to join', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('su/Chess Society'));
+    expect(find.byType(PrivateBadge), findsWidgets);
+
+    await tester.tap(find.text('su/Chess Society'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private community'), findsOneWidget);
+    expect(find.textContaining('This community is private'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tester.tap(find.text('Request'));
+    await tester.pumpAndSettle();
+    expect(find.text('Requested'), findsOneWidget);
+    expect(find.textContaining('Your request was sent'), findsOneWidget);
+
+    // Tapping again takes the request back.
+    await tester.tap(find.text('Requested'));
+    await tester.pumpAndSettle();
+    expect(find.text('Request'), findsOneWidget);
+  });
+
+  testWidgets('an invite to a private community sends a request', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Join with a link'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'sutory.app/join/c_chess',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text('Request sent to su/Chess Society'), findsOneWidget);
+    expect(find.text('Requested'), findsOneWidget);
+  });
+
+  testWidgets('admins accept requests and manage members', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('su/Debate Society'));
+    await tester.tap(find.text('su/Debate Society'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Members'));
+    await tester.pumpAndSettle();
+    expect(find.text('Join requests · 2'), findsOneWidget);
+    expect(find.text('Members · 4'), findsOneWidget);
+
+    await tester.tap(find.text('Accept').first);
+    await tester.pumpAndSettle();
+    expect(find.text('@calc_dealer is now a member'), findsOneWidget);
+    await tester.tap(find.byTooltip('Decline'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Join requests'), findsNothing);
+    expect(find.text('Members · 5'), findsOneWidget);
+
+    // Make dormlord an admin.
+    await tester.tap(find.byTooltip('Options for @dormlord'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make admin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin'), findsNWidgets(2));
+
+    // Remove lostinlib after confirming.
+    await tapVisible(tester, find.byTooltip('Options for @lostinlib'));
+    await tester.tap(find.text('Remove from community'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove @lostinlib?'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('@lostinlib'), findsNothing);
+    expect(find.text('Members · 4'), findsOneWidget);
+  });
+
+  testWidgets('only admins see the Members button', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Members'), findsNothing);
+  });
+
   testWidgets('saved posts show up on the profile', (
     WidgetTester tester,
   ) async {
@@ -1068,8 +1340,26 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // Communities -> Community Page.
+      // Communities -> Join with a link dialog -> Community Page.
       await tester.tap(find.byIcon(Icons.groups_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Join with a link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'https://example.com/a/very/long/link/that/is/not/an/invite',
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Join'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('su/Courses'));
       await tester.pumpAndSettle();
@@ -1089,6 +1379,22 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Create event'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Private community -> Members with requests and the member menu.
+      await scrollTo(tester, find.text('su/Debate Society'));
+      await tester.tap(find.text('su/Debate Society'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Members'));
+      await tester.tap(find.byTooltip('Options for @dormlord'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from community'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();

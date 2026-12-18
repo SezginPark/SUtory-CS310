@@ -9,12 +9,14 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../utils/share_links.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
 import 'double_tap_upvote.dart';
 import 'meta_line.dart';
 import 'poll_view.dart';
 import 'post_image.dart';
+import 'share_sheet.dart';
 import 'tag_chip.dart';
 import 'vote_control.dart';
 
@@ -168,6 +170,11 @@ class PostCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Expanded(child: _actions(context, state, isOwn)),
+                        _IconAction(
+                          icon: Icons.share_outlined,
+                          tooltip: 'Share',
+                          onPressed: () => _share(context, state),
+                        ),
                         _SaveButton(
                           isSaved: state.isSaved(post.id),
                           onPressed: () => _toggleSaved(context, state),
@@ -199,6 +206,18 @@ class PostCard extends StatelessWidget {
       SnackBar(
         content: Text(saving ? 'Saved to your profile' : 'Removed from saved'),
         duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _share(BuildContext context, AppState state) {
+    showShareSheet(
+      context,
+      title: 'Share post',
+      link: ShareLinks.post(post.id),
+      message: ShareLinks.postMessage(
+        post,
+        state.communityById(post.communityId),
       ),
     );
   }
@@ -254,6 +273,30 @@ class _PinnedLabel extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Small grey icon button at the end of the action row, e.g. Share.
+class _IconAction extends StatelessWidget {
+  const _IconAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      iconSize: 20,
+      onPressed: onPressed,
+      icon: Icon(icon, color: context.palette.textSecondary),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'join_button.dart';
 import 'official_badge.dart';
+import 'private_badge.dart';
 import 'user_avatar.dart';
 
 /// One community row: avatar, name, member count and a Join button.
@@ -55,6 +56,10 @@ class CommunityTile extends StatelessWidget {
                         const SizedBox(width: 4),
                         const OfficialBadge(),
                       ],
+                      if (community.isPrivate) ...<Widget>[
+                        const SizedBox(width: 4),
+                        const PrivateBadge(),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -71,6 +76,8 @@ class CommunityTile extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               JoinButton(
                 isJoined: community.isJoined,
+                isPrivate: community.isPrivate,
+                isRequested: community.isRequested,
                 onPressed: onJoinPressed!,
               ),
             ],

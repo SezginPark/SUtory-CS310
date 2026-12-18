@@ -301,17 +301,125 @@ class AppState extends ChangeNotifier {
         false;
   }
 
-  /// Joins the community, or leaves it if the user already joined.
+  /// Communities the user can write a post in: every public one, and the
+  /// private ones the user is a member of.
+  List<Community> get postableCommunities => <Community>[
+    for (final Community community in _communities)
+      if (community.canSeePosts) community,
+  ];
+
+  /// Joins the community, or leaves it if the user already joined. For a
+  /// private community the user is not in, it sends a join request to the
+  /// admins instead, or takes the request back.
   void toggleJoin(String communityId) {
+    _updateCommunity(communityId, (Community community) {
+      if (community.isPrivate && !community.isJoined) {
+        return community.copyWith(isRequested: !community.isRequested);
+      }
+      return community.copyWith(
+        isJoined: !community.isJoined,
+        memberCount: community.memberCount + (community.isJoined ? -1 : 1),
+      );
+    });
+  }
+
+  // ------------------------------------------------- members and admins
+
+  /// Known members of the community, admins first. Includes the current
+  /// user when they joined.
+  List<AppUser> members(String communityId) {
+    final Community? community = communityById(communityId);
+    if (community == null) return <AppUser>[];
+    final Set<String> ids = <String>{
+      if (community.isJoined) SampleData.currentUserId,
+      ...community.adminIds,
+      ...community.memberIds,
+    };
+    return <AppUser>[
+      for (final String id in ids)
+        if (community.isAdmin(id)) userById(id),
+      for (final String id in ids)
+        if (!community.isAdmin(id)) userById(id),
+    ];
+  }
+
+  /// People waiting to join a private community. Only its admins see them.
+  List<AppUser> joinRequests(String communityId) {
+    final Community? community = communityById(communityId);
+    if (community == null || !isAdminOf(communityId)) return <AppUser>[];
+    return <AppUser>[
+      for (final String id in community.requestIds) userById(id),
+    ];
+  }
+
+  /// Accepts or declines a join request. Only admins can do this.
+  void answerJoinRequest(
+    String communityId,
+    String userId, {
+    required bool accept,
+  }) {
+    if (!isAdminOf(communityId)) return;
+    _updateCommunity(communityId, (Community community) {
+      if (!community.requestIds.contains(userId)) return community;
+      return community.copyWith(
+        requestIds: <String>[
+          for (final String id in community.requestIds)
+            if (id != userId) id,
+        ],
+        memberIds: accept
+            ? <String>[...community.memberIds, userId]
+            : community.memberIds,
+        memberCount: community.memberCount + (accept ? 1 : 0),
+      );
+    });
+  }
+
+  /// Gives a member the admin role, or takes it away. Only admins can do
+  /// this, and the last admin cannot be removed.
+  void setAdmin(String communityId, String userId, {required bool admin}) {
+    if (!isAdminOf(communityId)) return;
+    _updateCommunity(communityId, (Community community) {
+      final bool isMember = members(
+        communityId,
+      ).any((AppUser user) => user.id == userId);
+      if (!isMember || community.isAdmin(userId) == admin) return community;
+      if (!admin && community.adminIds.length == 1) return community;
+      return community.copyWith(
+        adminIds: admin
+            ? <String>[...community.adminIds, userId]
+            : <String>[
+                for (final String id in community.adminIds)
+                  if (id != userId) id,
+              ],
+      );
+    });
+  }
+
+  /// Removes another member from the community. Only admins can do this,
+  /// and admins have to lose their role first.
+  void removeMember(String communityId, String userId) {
+    if (!isAdminOf(communityId) || userId == SampleData.currentUserId) return;
+    _updateCommunity(communityId, (Community community) {
+      if (!community.memberIds.contains(userId) || community.isAdmin(userId)) {
+        return community;
+      }
+      return community.copyWith(
+        memberIds: <String>[
+          for (final String id in community.memberIds)
+            if (id != userId) id,
+        ],
+        memberCount: community.memberCount - 1,
+      );
+    });
+  }
+
+  void _updateCommunity(
+    String communityId,
+    Community Function(Community community) update,
+  ) {
     _communities = <Community>[
       for (final Community community in _communities)
-        if (community.id == communityId)
-          community.copyWith(
-            isJoined: !community.isJoined,
-            memberCount: community.memberCount + (community.isJoined ? -1 : 1),
-          )
-        else
-          community,
+        if (community.id == communityId) update(community) else community,
     ];
     notifyListeners();
   }

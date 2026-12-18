@@ -191,7 +191,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
-    final List<Community> communities = state.communities;
+    final List<Community> communities = state.postableCommunities;
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.isEditing ? 'Edit Post' : 'New Post')),

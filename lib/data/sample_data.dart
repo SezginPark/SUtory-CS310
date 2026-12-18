@@ -128,6 +128,26 @@ class SampleData {
         isOfficial: true,
         adminIds: <String>['u_tea_enjoyer'],
       ),
+      Community(
+        id: 'c_debate',
+        name: 'Debate Society',
+        description: 'Weekly debates and tournament practice, members only',
+        memberCount: 4,
+        isJoined: true,
+        isPrivate: true,
+        adminIds: <String>[currentUserId],
+        memberIds: <String>['u_dormlord', 'u_lostinlib', 'u_coffee_addict'],
+        requestIds: <String>['u_calc_dealer', 'u_tea_enjoyer'],
+      ),
+      Community(
+        id: 'c_chess',
+        name: 'Chess Society',
+        description: 'Casual games and the campus championship, members only',
+        memberCount: 2,
+        isPrivate: true,
+        adminIds: <String>['u_midterm_ghost'],
+        memberIds: <String>['u_midterm_ghost', 'u_lostinlib'],
+      ),
     ];
   }
 

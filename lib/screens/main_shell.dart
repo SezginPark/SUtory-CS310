@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_routes.dart';
+import '../models/community.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
@@ -8,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/dialogs/join_with_link_dialog.dart';
 import 'communities_screen.dart';
 import 'home_feed_screen.dart';
 import 'profile_screen.dart';
@@ -61,6 +63,37 @@ class _MainShellState extends State<MainShell> {
     AppStateScope.read(context).selectTab(index);
   }
 
+  /// Link icon on the Communities tab: paste an invite link, join that
+  /// community and open its page. A private community gets a join request
+  /// instead.
+  Future<void> _joinWithLink() async {
+    final String? communityId = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => const JoinWithLinkDialog(),
+    );
+    if (communityId == null || !mounted) return;
+    final AppState state = AppStateScope.read(context);
+    final Community? community = state.communityById(communityId);
+    if (community == null) return;
+    final String name = community.displayName;
+    final String message;
+    if (community.isJoined) {
+      message = "You're already in $name";
+    } else if (community.isPrivate) {
+      if (!community.isRequested) state.toggleJoin(communityId);
+      message = 'Request sent to $name';
+    } else {
+      state.toggleJoin(communityId);
+      message = 'You joined $name';
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      );
+    AppRoutes.openCommunity(context, communityId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
@@ -106,6 +139,12 @@ class _MainShellState extends State<MainShell> {
               _NotificationBell(
                 unread: state.unreadNotificationCount,
                 onPressed: () => AppRoutes.openNotifications(context),
+              ),
+            if (!_isSearching && index == AppBottomNav.communitiesTab)
+              IconButton(
+                icon: const Icon(Icons.add_link_rounded),
+                tooltip: 'Join with a link',
+                onPressed: _joinWithLink,
               ),
             if (!_isSearching && index == AppBottomNav.profileTab)
               IconButton(
