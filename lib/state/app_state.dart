@@ -274,7 +274,9 @@ class AppState extends ChangeNotifier {
   void updateProfile({required String username, required String email}) {
     _users = <AppUser>[
       for (final AppUser user in _users)
-        if (user.id == currentUserId)
+        // The communities still use the sample user's id for the current
+        // user, so that entry gets the real name too.
+        if (user.id == currentUserId || user.id == SampleData.currentUserId)
           user.copyWith(username: username, email: email)
         else
           user,
