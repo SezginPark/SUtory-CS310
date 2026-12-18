@@ -881,6 +881,32 @@ void main() {
     ]);
   });
 
+  testWidgets('community pages share an invite link', (
+    WidgetTester tester,
+  ) async {
+    final List<String> shared = mockShareMenu(tester);
+    final List<String> copied = mockClipboard(tester);
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Courses'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Invite'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invite to su/Courses'), findsOneWidget);
+    await tester.tap(find.text('Copy link'));
+    await tester.pumpAndSettle();
+    expect(copied, <String>['https://sutory.app/join/c_courses']);
+
+    await tester.tap(find.text('Invite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share via…'));
+    await tester.pumpAndSettle();
+    expect(shared.single, startsWith('Join su/Courses on SUtory'));
+  });
+
   testWidgets('saved posts show up on the profile', (
     WidgetTester tester,
   ) async {

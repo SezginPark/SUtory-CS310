@@ -10,6 +10,7 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../utils/share_links.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/event_card.dart';
@@ -19,6 +20,7 @@ import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/segmented_control.dart';
+import '../widgets/share_sheet.dart';
 
 /// The two parts of an official club's page.
 enum _ClubTab { posts, events }
@@ -277,12 +279,40 @@ class _CommunityHeader extends StatelessWidget {
                   isJoined: community.isJoined,
                   onPressed: onJoinPressed,
                 ),
+                _InviteButton(community: community),
                 if (isAdmin) const _AdminLabel(),
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Opens the share sheet with an invite link to the community. Anyone who
+/// opens the link can join it.
+class _InviteButton extends StatelessWidget {
+  const _InviteButton({required this.community});
+
+  final Community community;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        textStyle: context.text.pill,
+      ),
+      onPressed: () => showShareSheet(
+        context,
+        title: 'Invite to ${community.displayName}',
+        link: ShareLinks.invite(community.id),
+        message: ShareLinks.inviteMessage(community),
+      ),
+      icon: const Icon(Icons.person_add_alt_rounded, size: 18),
+      label: const Text('Invite'),
     );
   }
 }
