@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
+import '../utils/validators.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/post_card.dart';
@@ -88,6 +89,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   void _sendComment() {
     final String text = _commentController.text.trim();
     if (text.isEmpty) return;
+
+    // Keep the text in the box so the user can fix it.
+    final String? error = Validators.cleanText(text);
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
 
     final AppState state = AppStateScope.read(context);
     if (_editing != null) {

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
 import 'services/auth_service.dart';
+import 'services/post_service.dart';
 import 'services/user_service.dart';
 import 'state/app_state.dart';
 import 'state/app_state_scope.dart';
@@ -21,6 +22,7 @@ class SutoryApp extends StatefulWidget {
     this.settings,
     this.authService,
     this.userService,
+    this.postService,
   });
 
   /// Settings loaded in `main`. Tests leave it out and get the defaults.
@@ -31,15 +33,27 @@ class SutoryApp extends StatefulWidget {
   final AuthService? authService;
   final UserService? userService;
 
+  /// Where posts and comments are saved. The app uses Firestore. Tests that
+  /// pass a fake [authService] get no post service unless they pass one, so
+  /// they keep running on the sample data.
+  final PostService? postService;
+
   @override
   State<SutoryApp> createState() => _SutoryAppState();
 }
 
 class _SutoryAppState extends State<SutoryApp> {
-  final AppState _appState = AppState();
+  late final UserService _userService =
+      widget.userService ?? FirestoreUserService();
+  late final AppState _appState = AppState(
+    postService:
+        widget.postService ??
+        (widget.authService == null ? FirestorePostService() : null),
+    loadUser: _userService.getUser,
+  );
   late final AuthController _auth = AuthController(
     authService: widget.authService ?? FirebaseAuthService(),
-    userService: widget.userService ?? FirestoreUserService(),
+    userService: _userService,
   );
   late final SettingsController _settings =
       widget.settings ?? SettingsController();

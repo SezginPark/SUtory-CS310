@@ -1,0 +1,113 @@
+import 'dart:async';
+
+import 'package:sutory/models/comment.dart';
+import 'package:sutory/models/post.dart';
+import 'package:sutory/services/post_service.dart';
+
+/// [PostService] for tests that keeps the documents in maps, shaped the
+/// same way as in Firestore. Every change is sent to the listeners, like
+/// Firestore snapshots.
+class FakePostService implements PostService {
+  /// `posts/{id}` documents.
+  final Map<String, Map<String, dynamic>> posts =
+      <String, Map<String, dynamic>>{};
+
+  /// `comments/{id}` documents.
+  final Map<String, Map<String, dynamic>> comments =
+      <String, Map<String, dynamic>>{};
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+  int _nextId = 1;
+
+  @override
+  Stream<List<Post>> watchPosts({required String userId}) async* {
+    yield _postList(userId);
+    yield* _changes.stream.map((void _) => _postList(userId));
+  }
+
+  @override
+  Stream<List<Comment>> watchComments({required String userId}) async* {
+    yield _commentList(userId);
+    yield* _changes.stream.map((void _) => _commentList(userId));
+  }
+
+  @override
+  String newPostId() => 'fs_post_${_nextId++}';
+
+  @override
+  String newCommentId() => 'fs_comment_${_nextId++}';
+
+  @override
+  Future<void> savePost(Post post) async {
+    posts[post.id] = <String, dynamic>{...?posts[post.id], ...post.toMap()};
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> deletePost(String postId) async {
+    posts.remove(postId);
+    comments.removeWhere(
+      (String id, Map<String, dynamic> doc) => doc['postId'] == postId,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> votePost(String postId, String userId, int vote) async {
+    _setField(posts[postId]!, 'votes', userId, vote == 0 ? null : vote);
+  }
+
+  @override
+  Future<void> votePoll(String postId, String userId, int? choice) async {
+    _setField(posts[postId]!, 'pollVotes', userId, choice);
+  }
+
+  @override
+  Future<void> saveComment(Comment comment) async {
+    comments[comment.id] = <String, dynamic>{
+      ...?comments[comment.id],
+      ...comment.toMap(),
+    };
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> deleteComments(List<String> commentIds) async {
+    commentIds.forEach(comments.remove);
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> voteComment(String commentId, String userId, int vote) async {
+    _setField(comments[commentId]!, 'votes', userId, vote == 0 ? null : vote);
+  }
+
+  /// Sets `field.userId` in the document, or removes it for null.
+  void _setField(
+    Map<String, dynamic> doc,
+    String field,
+    String userId,
+    int? value,
+  ) {
+    final Map<String, dynamic> map = <String, dynamic>{
+      ...?(doc[field] as Map<String, dynamic>?),
+    };
+    if (value == null) {
+      map.remove(userId);
+    } else {
+      map[userId] = value;
+    }
+    doc[field] = map;
+    _changes.add(null);
+  }
+
+  List<Post> _postList(String userId) => <Post>[
+    for (final MapEntry<String, Map<String, dynamic>> doc in posts.entries)
+      Post.fromMap(doc.key, doc.value, currentUserId: userId),
+  ];
+
+  List<Comment> _commentList(String userId) => <Comment>[
+    for (final MapEntry<String, Map<String, dynamic>> doc in comments.entries)
+      Comment.fromMap(doc.key, doc.value, currentUserId: userId),
+  ];
+}

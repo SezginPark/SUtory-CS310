@@ -1,4 +1,5 @@
 import '../models/account_type.dart';
+import 'content_filter.dart';
 
 /// Form validators. Each one returns an error message to show under the
 /// field, or null when the value is valid.
@@ -55,7 +56,7 @@ class Validators {
     if (text.isEmpty) return 'Title is required';
     if (text.length < 5) return 'Title must be at least 5 characters';
     if (text.length > 100) return 'Title must be at most 100 characters';
-    return null;
+    return cleanText(text);
   }
 
   /// One option of a poll. [otherOptions] are the texts of the other
@@ -68,7 +69,7 @@ class Validators {
       (String other) => other.trim().toLowerCase() == text.toLowerCase(),
     );
     if (isDuplicate) return 'Options must be different';
-    return null;
+    return cleanText(text);
   }
 
   static String? eventTitle(String? value) {
@@ -100,6 +101,14 @@ class Validators {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Content is required';
     if (text.length < 10) return 'Content must be at least 10 characters';
-    return null;
+    return cleanText(text);
+  }
+
+  /// Error for text with inappropriate words (see [ContentFilter]), or
+  /// null when the text is clean. Used for posts, polls and comments.
+  static String? cleanText(String? value) {
+    return ContentFilter.isInappropriate(value ?? '')
+        ? ContentFilter.message
+        : null;
   }
 }

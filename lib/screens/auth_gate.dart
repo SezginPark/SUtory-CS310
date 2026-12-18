@@ -34,7 +34,9 @@ class _AuthGateState extends State<AuthGate> {
     _openedMain = true;
     WidgetsBinding.instance.addPostFrameCallback((Duration _) {
       if (!mounted) return;
+      // Start loading the posts from Firestore as this user.
       AppStateScope.read(context)
+        ..connectUser(profile)
         ..updateProfile(username: profile.username, email: profile.email)
         ..selectTab(0);
       Navigator.of(context).pushReplacementNamed(AppRoutes.main);
