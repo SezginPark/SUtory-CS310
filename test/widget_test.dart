@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sutory/app.dart';
@@ -49,6 +50,49 @@ Future<void> pumpApp(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(testApp());
   await tester.pumpAndSettle();
+}
+
+/// Answers the phone's share menu in tests and returns the texts sent to
+/// it.
+List<String> mockShareMenu(WidgetTester tester) {
+  const MethodChannel channel = MethodChannel(
+    'dev.fluttercommunity.plus/share',
+  );
+  final List<String> texts = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+    MethodCall call,
+  ) async {
+    texts.add((call.arguments as Map<Object?, Object?>)['text']! as String);
+    return 'dev.fluttercommunity.plus/share/success';
+  });
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      null,
+    ),
+  );
+  return texts;
+}
+
+/// Catches what is copied to the clipboard in tests.
+List<String> mockClipboard(WidgetTester tester) {
+  final List<String> texts = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (MethodCall call) async {
+      if (call.method == 'Clipboard.setData') {
+        texts.add((call.arguments as Map<Object?, Object?>)['text']! as String);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  return texts;
 }
 
 /// Fills the login form with valid values and opens the Home Feed.
@@ -802,6 +846,39 @@ void main() {
     expect(find.byType(UserProfileScreen), findsNothing);
     expect(profileTab('Saved'), findsOneWidget);
     expect(find.text('@night_owl'), findsOneWidget);
+  });
+
+  testWidgets('a post can be shared or its link copied', (
+    WidgetTester tester,
+  ) async {
+    final List<String> shared = mockShareMenu(tester);
+    final List<String> copied = mockClipboard(tester);
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder share = find.descendant(
+      of: find.widgetWithText(PostCard, 'Best CS310 resources?'),
+      matching: find.byTooltip('Share'),
+    );
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(find.text('Share post'), findsOneWidget);
+    expect(find.text('https://sutory.app/p/p_resources'), findsOneWidget);
+
+    await tester.tap(find.text('Copy link'));
+    await tester.pumpAndSettle();
+    expect(copied, <String>['https://sutory.app/p/p_resources']);
+    expect(find.text('Link copied'), findsOneWidget);
+    expect(find.text('Share post'), findsNothing);
+
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share via…'));
+    await tester.pumpAndSettle();
+    expect(shared, <String>[
+      '"Best CS310 resources?" in su/Courses on SUtory\n'
+          'https://sutory.app/p/p_resources',
+    ]);
   });
 
   testWidgets('saved posts show up on the profile', (
