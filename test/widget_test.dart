@@ -1022,6 +1022,60 @@ void main() {
     expect(find.text('Requested'), findsOneWidget);
   });
 
+  testWidgets('admins accept requests and manage members', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('su/Debate Society'));
+    await tester.tap(find.text('su/Debate Society'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Members'));
+    await tester.pumpAndSettle();
+    expect(find.text('Join requests · 2'), findsOneWidget);
+    expect(find.text('Members · 4'), findsOneWidget);
+
+    await tester.tap(find.text('Accept').first);
+    await tester.pumpAndSettle();
+    expect(find.text('@calc_dealer is now a member'), findsOneWidget);
+    await tester.tap(find.byTooltip('Decline'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Join requests'), findsNothing);
+    expect(find.text('Members · 5'), findsOneWidget);
+
+    // Make dormlord an admin.
+    await tester.tap(find.byTooltip('Options for @dormlord'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make admin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin'), findsNWidgets(2));
+
+    // Remove lostinlib after confirming.
+    await tapVisible(tester, find.byTooltip('Options for @lostinlib'));
+    await tester.tap(find.text('Remove from community'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove @lostinlib?'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('@lostinlib'), findsNothing);
+    expect(find.text('Members · 4'), findsOneWidget);
+  });
+
+  testWidgets('only admins see the Members button', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('su/Courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Members'), findsNothing);
+  });
+
   testWidgets('saved posts show up on the profile', (
     WidgetTester tester,
   ) async {
@@ -1325,6 +1379,22 @@ void main() {
       await tester.tap(find.byTooltip('New event'));
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Create event'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Private community -> Members with requests and the member menu.
+      await scrollTo(tester, find.text('su/Debate Society'));
+      await tester.tap(find.text('su/Debate Society'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Members'));
+      await tester.tap(find.byTooltip('Options for @dormlord'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from community'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();

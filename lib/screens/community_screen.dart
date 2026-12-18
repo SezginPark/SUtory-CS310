@@ -300,6 +300,7 @@ class _CommunityHeader extends StatelessWidget {
                   onPressed: onJoinPressed,
                 ),
                 _InviteButton(community: community),
+                if (isAdmin) _MembersButton(community: community),
                 if (isAdmin) const _AdminLabel(),
               ],
             ),
@@ -352,6 +353,34 @@ class _InviteButton extends StatelessWidget {
       ),
       icon: const Icon(Icons.person_add_alt_rounded, size: 18),
       label: const Text('Invite'),
+    );
+  }
+}
+
+/// Opens the Members page. Shows how many join requests are waiting.
+class _MembersButton extends StatelessWidget {
+  const _MembersButton({required this.community});
+
+  final Community community;
+
+  @override
+  Widget build(BuildContext context) {
+    final int requests = community.requestIds.length;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        textStyle: context.text.pill,
+      ),
+      onPressed: () => AppRoutes.openMembers(context, community.id),
+      icon: Badge(
+        isLabelVisible: requests > 0,
+        label: Text('$requests'),
+        backgroundColor: context.palette.error,
+        textColor: Colors.white,
+        child: const Icon(Icons.manage_accounts_outlined, size: 18),
+      ),
+      label: const Text('Members'),
     );
   }
 }
