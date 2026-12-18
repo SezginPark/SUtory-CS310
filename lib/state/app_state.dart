@@ -12,6 +12,7 @@ import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
 import '../services/post_service.dart';
+import '../services/push_service.dart';
 
 /// How a list of posts is ordered.
 enum PostSort {
@@ -53,8 +54,10 @@ class AppState extends ChangeNotifier {
   AppState({
     DateTime? now,
     PostService? postService,
+    PushService? pushService,
     Future<AppUser?> Function(String userId)? loadUser,
   }) : _postService = postService,
+       _pushService = pushService,
        _loadUser = loadUser {
     final DateTime start = now ?? DateTime.now();
     _users = SampleData.users();
@@ -96,6 +99,9 @@ class AppState extends ChangeNotifier {
   // ----------------------------------------------------------- firestore
 
   final PostService? _postService;
+
+  /// Registers the phone for push notifications after login.
+  final PushService? _pushService;
 
   /// Loads the profile of a user who wrote a post or comment in Firestore.
   final Future<AppUser?> Function(String userId)? _loadUser;
@@ -145,6 +151,8 @@ class AppState extends ChangeNotifier {
     _notificationsSubscription = service
         .watchNotifications(userId: profile.id)
         .listen(_onRemoteNotifications, onError: _onRemoteError);
+    final PushService? push = _pushService;
+    if (push != null) unawaited(_runSave(() => push.register(profile.id)));
     notifyListeners();
   }
 
