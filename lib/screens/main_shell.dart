@@ -76,16 +76,21 @@ class _MainShellState extends State<MainShell> {
     final Community? community = state.communityById(communityId);
     if (community == null) return;
     final String name = community.displayName;
-    final String message;
+    String message;
+    Future<String?>? saving;
     if (community.isJoined) {
       message = "You're already in $name";
     } else if (community.isPrivate) {
-      if (!community.isRequested) state.toggleJoin(communityId);
+      if (!community.isRequested) saving = state.toggleJoin(communityId);
       message = 'Request sent to $name';
     } else {
-      state.toggleJoin(communityId);
+      saving = state.toggleJoin(communityId);
       message = 'You joined $name';
     }
+    // If saving the join failed, say so instead.
+    final String? error = saving == null ? null : await saving;
+    if (!mounted) return;
+    if (error != null) message = error;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
