@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:sutory/models/app_notification.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/services/post_service.dart';
@@ -14,6 +15,10 @@ class FakePostService implements PostService {
 
   /// `comments/{id}` documents.
   final Map<String, Map<String, dynamic>> comments =
+      <String, Map<String, dynamic>>{};
+
+  /// `notifications/{id}` documents.
+  final Map<String, Map<String, dynamic>> notifications =
       <String, Map<String, dynamic>>{};
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
@@ -82,6 +87,33 @@ class FakePostService implements PostService {
     _setField(comments[commentId]!, 'votes', userId, vote == 0 ? null : vote);
   }
 
+  @override
+  Stream<List<AppNotification>> watchNotifications({
+    required String userId,
+  }) async* {
+    yield _notificationList(userId);
+    yield* _changes.stream.map((void _) => _notificationList(userId));
+  }
+
+  @override
+  Future<void> sendNotification(
+    String recipientId,
+    AppNotification notification,
+  ) async {
+    notifications[notification.id] = notification.toMap(
+      recipientId: recipientId,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> markNotificationsRead(List<String> notificationIds) async {
+    for (final String id in notificationIds) {
+      notifications[id]?['isRead'] = true;
+    }
+    _changes.add(null);
+  }
+
   /// Sets `field.userId` in the document, or removes it for null.
   void _setField(
     Map<String, dynamic> doc,
@@ -104,6 +136,15 @@ class FakePostService implements PostService {
   List<Post> _postList(String userId) => <Post>[
     for (final MapEntry<String, Map<String, dynamic>> doc in posts.entries)
       Post.fromMap(doc.key, doc.value, currentUserId: userId),
+  ];
+
+  List<AppNotification> _notificationList(String userId) => <AppNotification>[
+    for (final MapEntry<String, Map<String, dynamic>> doc
+        in notifications.entries)
+      if (doc.value['recipientId'] == userId)
+        if (AppNotification.fromMap(doc.key, doc.value)
+            case final AppNotification notification)
+          notification,
   ];
 
   List<Comment> _commentList(String userId) => <Comment>[

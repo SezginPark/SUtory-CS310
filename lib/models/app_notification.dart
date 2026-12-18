@@ -1,3 +1,5 @@
+import 'firestore_fields.dart';
+
 /// What happened. Decides the icon and the text of a notification, and
 /// later which switch in the notification settings turns it off.
 enum NotificationType {
@@ -47,6 +49,47 @@ class AppNotification {
   final String? eventId;
 
   final bool isRead;
+
+  /// The notification as a map for Firestore (`notifications/{id}`).
+  /// [recipientId] is the user who gets it.
+  Map<String, dynamic> toMap({required String recipientId}) {
+    return <String, dynamic>{
+      'recipientId': recipientId,
+      'type': type.name,
+      'actorId': actorId,
+      'createdAt': createdAt,
+      'postId': postId,
+      'commentId': commentId,
+      'communityId': communityId,
+      'eventId': eventId,
+      'isRead': isRead,
+    };
+  }
+
+  /// Builds a notification from a Firestore map, or returns null when the
+  /// type is unknown (e.g. saved by a newer version of the app).
+  static AppNotification? fromMap(String id, Map<String, dynamic>? map) {
+    final Map<String, dynamic> data = map ?? const <String, dynamic>{};
+    final NotificationType? type = NotificationType.values
+        .asNameMap()[data['type']];
+    if (type == null) return null;
+    String? optional(String key) {
+      final String value = readString(data[key]);
+      return value.isEmpty ? null : value;
+    }
+
+    return AppNotification(
+      id: id,
+      type: type,
+      actorId: readString(data['actorId']),
+      createdAt: readDate(data['createdAt']),
+      postId: optional('postId'),
+      commentId: optional('commentId'),
+      communityId: optional('communityId'),
+      eventId: optional('eventId'),
+      isRead: data['isRead'] == true,
+    );
+  }
 
   AppNotification copyWith({bool? isRead}) {
     return AppNotification(
