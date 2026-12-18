@@ -1,9 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/app_notification.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
 
-/// Reads and writes posts, comments and votes. The app uses
+/// Reads and writes posts, comments, votes and notifications. The app uses
 /// [FirestorePostService]; tests use a fake that keeps everything in memory.
 ///
 /// Every vote is saved under the voter's id (`votes.{userId}`), so two
@@ -44,11 +45,25 @@ abstract class PostService {
 
   /// Saves the user's vote on a comment: 1, -1, or 0 to take it back.
   Future<void> voteComment(String commentId, String userId, int vote);
+
+  /// Notifications sent to [userId], sent again every time one changes.
+  Stream<List<AppNotification>> watchNotifications({required String userId});
+
+  /// Saves a notification for [recipientId]. Saving one with an id that is
+  /// already used replaces it, so the same upvote is not counted twice.
+  Future<void> sendNotification(
+    String recipientId,
+    AppNotification notification,
+  );
+
+  /// Marks these notifications as read.
+  Future<void> markNotificationsRead(List<String> notificationIds);
 }
 
 /// [PostService] backed by Cloud Firestore. Posts are in the `posts`
 /// collection and comments in the `comments` collection; a comment points
-/// to its post with `postId`.
+/// to its post with `postId`. Notifications are in `notifications`, with
+/// the id of the user who gets them in `recipientId`.
 class FirestorePostService implements PostService {
   FirestorePostService({FirebaseFirestore? firestore})
     : _firestoreOverride = firestore;
@@ -62,6 +77,9 @@ class FirestorePostService implements PostService {
 
   CollectionReference<Map<String, dynamic>> get _comments =>
       _db.collection('comments');
+
+  CollectionReference<Map<String, dynamic>> get _notifications =>
+      _db.collection('notifications');
 
   @override
   Stream<List<Post>> watchPosts({required String userId}) {
@@ -149,6 +167,41 @@ class FirestorePostService implements PostService {
     return _comments.doc(commentId).update(<String, Object?>{
       'votes.$userId': vote == 0 ? FieldValue.delete() : vote,
     });
+  }
+
+  @override
+  Stream<List<AppNotification>> watchNotifications({required String userId}) {
+    return _notifications
+        .where('recipientId', isEqualTo: userId)
+        .snapshots()
+        .map(
+          (QuerySnapshot<Map<String, dynamic>> snapshot) => <AppNotification>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+                in snapshot.docs)
+              if (AppNotification.fromMap(doc.id, _withDates(doc.data()))
+                  case final AppNotification notification)
+                notification,
+          ],
+        );
+  }
+
+  @override
+  Future<void> sendNotification(
+    String recipientId,
+    AppNotification notification,
+  ) {
+    return _notifications
+        .doc(notification.id)
+        .set(notification.toMap(recipientId: recipientId));
+  }
+
+  @override
+  Future<void> markNotificationsRead(List<String> notificationIds) async {
+    final WriteBatch batch = _db.batch();
+    for (final String id in notificationIds) {
+      batch.update(_notifications.doc(id), <String, Object?>{'isRead': true});
+    }
+    await batch.commit();
   }
 
   /// Firestore returns dates as Timestamps; the models expect DateTime.

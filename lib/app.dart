@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'app_routes.dart';
 import 'services/auth_service.dart';
 import 'services/post_service.dart';
+import 'services/push_service.dart';
 import 'services/user_service.dart';
 import 'state/app_state.dart';
 import 'state/app_state_scope.dart';
@@ -45,10 +46,12 @@ class SutoryApp extends StatefulWidget {
 class _SutoryAppState extends State<SutoryApp> {
   late final UserService _userService =
       widget.userService ?? FirestoreUserService();
+  // Tests pass a fake authService and run without Firebase.
+  late final bool _usesFirebase = widget.authService == null;
   late final AppState _appState = AppState(
     postService:
-        widget.postService ??
-        (widget.authService == null ? FirestorePostService() : null),
+        widget.postService ?? (_usesFirebase ? FirestorePostService() : null),
+    pushService: _usesFirebase ? FirebasePushService() : null,
     loadUser: _userService.getUser,
   );
   late final AuthController _auth = AuthController(

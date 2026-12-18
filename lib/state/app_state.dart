@@ -12,6 +12,7 @@ import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
 import '../services/post_service.dart';
+import '../services/push_service.dart';
 
 /// How a list of posts is ordered.
 enum PostSort {
@@ -53,8 +54,10 @@ class AppState extends ChangeNotifier {
   AppState({
     DateTime? now,
     PostService? postService,
+    PushService? pushService,
     Future<AppUser?> Function(String userId)? loadUser,
   }) : _postService = postService,
+       _pushService = pushService,
        _loadUser = loadUser {
     final DateTime start = now ?? DateTime.now();
     _users = SampleData.users();
@@ -97,11 +100,15 @@ class AppState extends ChangeNotifier {
 
   final PostService? _postService;
 
+  /// Registers the phone for push notifications after login.
+  final PushService? _pushService;
+
   /// Loads the profile of a user who wrote a post or comment in Firestore.
   final Future<AppUser?> Function(String userId)? _loadUser;
 
   StreamSubscription<List<Post>>? _postsSubscription;
   StreamSubscription<List<Comment>>? _commentsSubscription;
+  StreamSubscription<List<AppNotification>>? _notificationsSubscription;
   bool _disposed = false;
 
   /// Firebase id of the signed-in user, set by [connectUser].
@@ -111,6 +118,7 @@ class AppState extends ChangeNotifier {
   /// back; the sample posts stay on the phone.
   Set<String> _remotePostIds = <String>{};
   Set<String> _remoteCommentIds = <String>{};
+  Set<String> _remoteNotificationIds = <String>{};
 
   /// Users whose profile was already asked for.
   final Set<String> _requestedUserIds = <String>{};
@@ -123,8 +131,9 @@ class AppState extends ChangeNotifier {
   bool get isConnected => _userId != null;
 
   /// Called after login. Makes [profile] the current user and starts
-  /// listening to the posts and comments in Firestore, so a new post shows
-  /// up on every phone right away. Does nothing without a [PostService].
+  /// listening to the posts, comments and the user's notifications in
+  /// Firestore, so a new post shows up on every phone right away. Does
+  /// nothing without a [PostService].
   void connectUser(AppUser profile) {
     final PostService? service = _postService;
     if (service == null) return;
@@ -132,12 +141,18 @@ class AppState extends ChangeNotifier {
     _putUser(profile);
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
+    _notificationsSubscription?.cancel();
     _postsSubscription = service
         .watchPosts(userId: profile.id)
         .listen(_onRemotePosts, onError: _onRemoteError);
     _commentsSubscription = service
         .watchComments(userId: profile.id)
         .listen(_onRemoteComments, onError: _onRemoteError);
+    _notificationsSubscription = service
+        .watchNotifications(userId: profile.id)
+        .listen(_onRemoteNotifications, onError: _onRemoteError);
+    final PushService? push = _pushService;
+    if (push != null) unawaited(_runSave(() => push.register(profile.id)));
     notifyListeners();
   }
 
@@ -170,6 +185,75 @@ class AppState extends ChangeNotifier {
     _remoteCommentIds = ids;
     _loadAuthors(remote.map((Comment comment) => comment.authorId));
     notifyListeners();
+  }
+
+  /// New list of the user's notifications from Firestore, handled like
+  /// [_onRemotePosts]. The sample notifications stay.
+  void _onRemoteNotifications(List<AppNotification> remote) {
+    final Set<String> ids = <String>{
+      for (final AppNotification notification in remote) notification.id,
+    };
+    _notifications = <AppNotification>[
+      ...remote,
+      for (final AppNotification notification in _notifications)
+        if (!ids.contains(notification.id) &&
+            !_remoteNotificationIds.contains(notification.id))
+          notification,
+    ];
+    _remoteNotificationIds = ids;
+    _loadAuthors(remote.map((AppNotification n) => n.actorId));
+    notifyListeners();
+  }
+
+  /// Sends a notification about something the current user did to
+  /// [recipientId]. Nothing is sent to the user themselves. The [id] is
+  /// fixed for each event, so doing the same thing twice (e.g. upvoting,
+  /// taking it back and upvoting again) does not notify twice.
+  void _notify(
+    String recipientId,
+    NotificationType type, {
+    required String id,
+    String? postId,
+    String? commentId,
+  }) {
+    if (!isConnected || recipientId == currentUserId) return;
+    final AppNotification notification = AppNotification(
+      id: id,
+      type: type,
+      actorId: currentUserId,
+      createdAt: DateTime.now(),
+      postId: postId,
+      commentId: commentId,
+    );
+    _save((PostService s) => s.sendNotification(recipientId, notification));
+  }
+
+  /// Tells the author of the post that it got a comment, and the author of
+  /// the parent comment that it got a reply.
+  void _notifyAboutComment(Comment comment) {
+    final Post? post = postById(comment.postId);
+    final String? parentId = comment.parentId;
+    final Comment? parent = parentId == null ? null : commentById(parentId);
+    if (parent != null) {
+      _notify(
+        parent.authorId,
+        NotificationType.reply,
+        id: 'reply_${comment.id}',
+        postId: comment.postId,
+        commentId: comment.id,
+      );
+    }
+    // The post's author already got the reply notification if they wrote
+    // the parent comment.
+    if (post != null && post.authorId != parent?.authorId) {
+      _notify(
+        post.authorId,
+        NotificationType.comment,
+        id: 'comment_${comment.id}',
+        postId: post.id,
+        commentId: comment.id,
+      );
+    }
   }
 
   void _onRemoteError(Object error) {
@@ -243,6 +327,7 @@ class AppState extends ChangeNotifier {
     _disposed = true;
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
+    _notificationsSubscription?.cancel();
     super.dispose();
   }
 
@@ -702,10 +787,19 @@ class AppState extends ChangeNotifier {
         else
           post,
     ];
-    final int vote = postById(postId)?.userVote ?? 0;
-    if (_remotePostIds.contains(postId)) {
+    final Post? voted = postById(postId);
+    final int vote = voted?.userVote ?? 0;
+    if (voted != null && _remotePostIds.contains(postId)) {
       final String userId = currentUserId;
       _save((PostService s) => s.votePost(postId, userId, vote));
+      if (vote == 1) {
+        _notify(
+          voted.authorId,
+          NotificationType.upvote,
+          id: 'upvote_${postId}_$userId',
+          postId: postId,
+        );
+      }
     }
     notifyListeners();
   }
@@ -775,6 +869,7 @@ class AppState extends ChangeNotifier {
     if (remote) {
       _remoteCommentIds = <String>{..._remoteCommentIds, comment.id};
       _save((PostService service) => service.saveComment(comment));
+      _notifyAboutComment(comment);
     }
     notifyListeners();
   }
@@ -894,6 +989,15 @@ class AppState extends ChangeNotifier {
 
   void _setRead(bool Function(AppNotification) test) {
     if (!_notifications.any(test)) return;
+    final List<String> remoteIds = <String>[
+      for (final AppNotification notification in _notifications)
+        if (test(notification) &&
+            _remoteNotificationIds.contains(notification.id))
+          notification.id,
+    ];
+    if (remoteIds.isNotEmpty) {
+      _save((PostService s) => s.markNotificationsRead(remoteIds));
+    }
     _notifications = <AppNotification>[
       for (final AppNotification notification in _notifications)
         if (test(notification))

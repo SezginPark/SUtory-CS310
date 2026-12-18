@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sutory/models/app_notification.dart';
 import 'package:sutory/models/app_user.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/state/app_state.dart';
@@ -153,6 +154,81 @@ void main() {
     await service.deletePost('fs_live');
     await settle();
     expect(state.postById('fs_live'), isNull);
+  });
+
+  group('notifications', () {
+    test('a comment on someone else\'s post notifies its author', () async {
+      await service.savePost(otherPost('fs_other'));
+      state.connectUser(me);
+      await settle();
+
+      state.addComment(postId: 'fs_other', content: 'Nice question');
+      await settle();
+
+      expect(service.notifications, hasLength(1));
+      final Map<String, dynamic> sent = service.notifications.values.single;
+      expect(sent['recipientId'], other.id);
+      expect(sent['actorId'], me.id);
+      expect(sent['type'], 'comment');
+      expect(sent['postId'], 'fs_other');
+    });
+
+    test('nothing is sent for the user\'s own posts', () async {
+      state.connectUser(me);
+      final Post post = state.addPost(
+        communityId: 'c_courses',
+        title: 'My own post',
+        content: 'Text',
+      );
+      state.addComment(postId: post.id, content: 'Commenting myself');
+      state.votePost(post.id, 1);
+      await settle();
+      expect(service.notifications, isEmpty);
+    });
+
+    test('an upvote notifies the author only once', () async {
+      await service.savePost(otherPost('fs_other'));
+      state.connectUser(me);
+      await settle();
+
+      state.votePost('fs_other', 1);
+      state.votePost('fs_other', 1);
+      state.votePost('fs_other', 1);
+      state.votePost('fs_other', -1);
+      await settle();
+
+      expect(service.notifications.keys, <String>['upvote_fs_other_uid_me']);
+      expect(service.notifications.values.single['type'], 'upvote');
+    });
+
+    test('notifications for the user arrive live and can be read', () async {
+      await service.savePost(otherPost('fs_other'));
+      state.connectUser(me);
+      await settle();
+      final int unreadBefore = state.unreadNotificationCount;
+
+      await service.sendNotification(
+        me.id,
+        AppNotification(
+          id: 'n_live',
+          type: NotificationType.upvote,
+          actorId: other.id,
+          createdAt: now,
+          postId: 'fs_other',
+        ),
+      );
+      await settle();
+      expect(
+        state.notifications.map((AppNotification n) => n.id),
+        contains('n_live'),
+      );
+      expect(state.unreadNotificationCount, unreadBefore + 1);
+
+      state.markNotificationRead('n_live');
+      await settle();
+      expect(service.notifications['n_live']!['isRead'], isTrue);
+      expect(state.unreadNotificationCount, unreadBefore);
+    });
   });
 
   test('deleting a Firestore post deletes it there too', () async {

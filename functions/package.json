@@ -1,0 +1,16 @@
+{
+  "name": "sutory-functions",
+  "description": "Sends SUtory push notifications with Firebase Cloud Messaging",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.0.0",
+    "firebase-functions": "^7.0.0"
+  }
+}
