@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sutory/models/account_type.dart';
 import 'package:sutory/models/app_notification.dart';
+import 'package:sutory/models/app_user.dart';
 import 'package:sutory/models/club_event.dart';
 import 'package:sutory/models/comment.dart';
+import 'package:sutory/models/community.dart';
 import 'package:sutory/models/poll.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/models/post_tag.dart';
@@ -570,7 +572,119 @@ void main() {
 
     test('an empty query returns everything', () {
       expect(state.searchPosts(''), hasLength(13));
-      expect(state.searchCommunities('  '), hasLength(7));
+      expect(state.searchCommunities('  '), hasLength(9));
+    });
+  });
+
+  group('private communities', () {
+    List<String> names(List<AppUser> users) => <String>[
+      for (final AppUser user in users) user.username,
+    ];
+
+    test('joining sends a request that can be taken back', () {
+      expect(state.communityById('c_chess')!.canSeePosts, isFalse);
+      state.toggleJoin('c_chess');
+      Community chess = state.communityById('c_chess')!;
+      expect(chess.isRequested, isTrue);
+      expect(chess.isJoined, isFalse);
+      expect(chess.memberCount, 2);
+
+      state.toggleJoin('c_chess');
+      chess = state.communityById('c_chess')!;
+      expect(chess.isRequested, isFalse);
+    });
+
+    test('members can leave like in any community', () {
+      state.toggleJoin('c_debate');
+      final Community debate = state.communityById('c_debate')!;
+      expect(debate.isJoined, isFalse);
+      expect(debate.isRequested, isFalse);
+      expect(debate.canSeePosts, isFalse);
+    });
+
+    test('only communities the user can see are offered for posts', () {
+      final List<String> ids = <String>[
+        for (final Community c in state.postableCommunities) c.id,
+      ];
+      expect(ids, contains('c_debate'));
+      expect(ids, isNot(contains('c_chess')));
+      expect(ids, contains('c_marketplace'));
+    });
+
+    test('admins see join requests and can accept or decline them', () {
+      expect(names(state.joinRequests('c_debate')), <String>[
+        'calc_dealer',
+        'tea_enjoyer',
+      ]);
+      state.answerJoinRequest('c_debate', 'u_calc_dealer', accept: true);
+      state.answerJoinRequest('c_debate', 'u_tea_enjoyer', accept: false);
+
+      expect(state.joinRequests('c_debate'), isEmpty);
+      expect(names(state.members('c_debate')), contains('calc_dealer'));
+      expect(names(state.members('c_debate')), isNot(contains('tea_enjoyer')));
+      expect(state.communityById('c_debate')!.memberCount, 5);
+    });
+
+    test('non-admins see no requests and cannot answer them', () {
+      state.toggleJoin('c_chess');
+      expect(state.joinRequests('c_chess'), isEmpty);
+      state.answerJoinRequest('c_robotics', 'u_lostinlib', accept: true);
+      expect(state.communityById('c_robotics')!.memberIds, isEmpty);
+    });
+
+    test('members are listed admins first', () {
+      expect(names(state.members('c_debate')), <String>[
+        'night_owl',
+        'dormlord',
+        'lostinlib',
+        'coffee_addict',
+      ]);
+      expect(names(state.members('c_chess')), <String>[
+        'midterm_ghost',
+        'lostinlib',
+      ]);
+    });
+
+    test('admins can give and take the admin role', () {
+      state.setAdmin('c_debate', 'u_dormlord', admin: true);
+      expect(state.communityById('c_debate')!.isAdmin('u_dormlord'), isTrue);
+      expect(names(state.members('c_debate')).take(2), <String>[
+        'night_owl',
+        'dormlord',
+      ]);
+
+      state.setAdmin('c_debate', 'u_dormlord', admin: false);
+      expect(state.communityById('c_debate')!.isAdmin('u_dormlord'), isFalse);
+    });
+
+    test('the last admin keeps the role and strangers cannot be admins', () {
+      state.setAdmin('c_debate', 'night_owl', admin: false);
+      state.setAdmin('c_debate', 'u_night_owl', admin: false);
+      expect(state.isAdminOf('c_debate'), isTrue);
+
+      state.setAdmin('c_debate', 'u_midterm_ghost', admin: true);
+      expect(
+        state.communityById('c_debate')!.isAdmin('u_midterm_ghost'),
+        isFalse,
+      );
+    });
+
+    test('admins can remove members but not other admins', () {
+      state.removeMember('c_debate', 'u_lostinlib');
+      expect(names(state.members('c_debate')), isNot(contains('lostinlib')));
+      expect(state.communityById('c_debate')!.memberCount, 3);
+
+      state.setAdmin('c_debate', 'u_dormlord', admin: true);
+      state.removeMember('c_debate', 'u_dormlord');
+      expect(names(state.members('c_debate')), contains('dormlord'));
+    });
+
+    test('only admins can manage members', () {
+      state.removeMember('c_chess', 'u_lostinlib');
+      state.setAdmin('c_chess', 'u_lostinlib', admin: true);
+      final Community chess = state.communityById('c_chess')!;
+      expect(chess.memberIds, contains('u_lostinlib'));
+      expect(chess.isAdmin('u_lostinlib'), isFalse);
     });
   });
 
