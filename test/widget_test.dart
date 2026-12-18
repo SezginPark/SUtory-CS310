@@ -907,6 +907,70 @@ void main() {
     expect(shared.single, startsWith('Join su/Courses on SUtory'));
   });
 
+  testWidgets('pasting an invite link joins the community', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Join with a link'));
+    await tester.pumpAndSettle();
+
+    final Finder field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    final Finder join = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Join'),
+    );
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.text('Paste the link first'), findsOneWidget);
+
+    await tester.enterText(field, 'https://example.com/join/c_events');
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.text('This is not a SUtory invite link'), findsOneWidget);
+
+    await tester.enterText(field, 'sutory.app/join/c_missing');
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.text('This community does not exist anymore'), findsOneWidget);
+
+    await tester.enterText(field, 'https://sutory.app/join/c_events');
+    await tester.tap(join);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text('You joined su/Events'), findsOneWidget);
+    expect(find.text('Joined'), findsOneWidget);
+  });
+
+  testWidgets('an invite to a joined community just opens it', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Join with a link'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'sutory.app/join/c_courses',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text("You're already in su/Courses"), findsOneWidget);
+    expect(find.text('Joined'), findsOneWidget);
+  });
+
   testWidgets('saved posts show up on the profile', (
     WidgetTester tester,
   ) async {
@@ -1171,8 +1235,26 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // Communities -> Community Page.
+      // Communities -> Join with a link dialog -> Community Page.
       await tester.tap(find.byIcon(Icons.groups_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Join with a link'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'https://example.com/a/very/long/link/that/is/not/an/invite',
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Join'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('su/Courses'));
       await tester.pumpAndSettle();
