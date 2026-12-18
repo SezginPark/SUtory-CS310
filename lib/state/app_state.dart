@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/sample_data.dart';
@@ -9,6 +11,7 @@ import '../models/poll.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
+import '../services/post_service.dart';
 
 /// How a list of posts is ordered.
 enum PostSort {
@@ -38,12 +41,21 @@ enum SearchFilter {
   final String label;
 }
 
-/// The single source of truth for the UI while the app runs on placeholder
-/// data. It keeps everything in memory, so changes stay visible across
-/// screens until the app is restarted. Widgets read it through
+/// The single source of truth for the UI. Widgets read it through
 /// `AppStateScope.of(context)` and rebuild when [notifyListeners] is called.
+///
+/// It starts with the sample data. When the app has a [PostService] and a
+/// user logs in ([connectUser]), the posts and comments in Firestore are
+/// added and kept up to date, and the user's new posts, comments and votes
+/// are saved there. Without a [PostService] (in the tests) everything stays
+/// in memory.
 class AppState extends ChangeNotifier {
-  AppState({DateTime? now}) {
+  AppState({
+    DateTime? now,
+    PostService? postService,
+    Future<AppUser?> Function(String userId)? loadUser,
+  }) : _postService = postService,
+       _loadUser = loadUser {
     final DateTime start = now ?? DateTime.now();
     _users = SampleData.users();
     _communities = SampleData.communities();
@@ -81,9 +93,162 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ----------------------------------------------------------- firestore
+
+  final PostService? _postService;
+
+  /// Loads the profile of a user who wrote a post or comment in Firestore.
+  final Future<AppUser?> Function(String userId)? _loadUser;
+
+  StreamSubscription<List<Post>>? _postsSubscription;
+  StreamSubscription<List<Comment>>? _commentsSubscription;
+  bool _disposed = false;
+
+  /// Firebase id of the signed-in user, set by [connectUser].
+  String? _userId;
+
+  /// Posts and comments that are stored in Firestore. Only these are saved
+  /// back; the sample posts stay on the phone.
+  Set<String> _remotePostIds = <String>{};
+  Set<String> _remoteCommentIds = <String>{};
+
+  /// Users whose profile was already asked for.
+  final Set<String> _requestedUserIds = <String>{};
+
+  /// Id of the current user: the Firebase id after [connectUser],
+  /// otherwise the placeholder user of the sample data.
+  String get currentUserId => _userId ?? SampleData.currentUserId;
+
+  /// Whether posts and comments are read from and saved to Firestore.
+  bool get isConnected => _userId != null;
+
+  /// Called after login. Makes [profile] the current user and starts
+  /// listening to the posts and comments in Firestore, so a new post shows
+  /// up on every phone right away. Does nothing without a [PostService].
+  void connectUser(AppUser profile) {
+    final PostService? service = _postService;
+    if (service == null) return;
+    _userId = profile.id;
+    _putUser(profile);
+    _postsSubscription?.cancel();
+    _commentsSubscription?.cancel();
+    _postsSubscription = service
+        .watchPosts(userId: profile.id)
+        .listen(_onRemotePosts, onError: _onRemoteError);
+    _commentsSubscription = service
+        .watchComments(userId: profile.id)
+        .listen(_onRemoteComments, onError: _onRemoteError);
+    notifyListeners();
+  }
+
+  /// New list of posts from Firestore. It replaces the earlier Firestore
+  /// posts; the sample posts stay.
+  void _onRemotePosts(List<Post> remote) {
+    final Set<String> ids = <String>{for (final Post post in remote) post.id};
+    _posts = <Post>[
+      ...remote,
+      for (final Post post in _posts)
+        if (!ids.contains(post.id) && !_remotePostIds.contains(post.id)) post,
+    ];
+    _remotePostIds = ids;
+    _loadAuthors(remote.map((Post post) => post.authorId));
+    notifyListeners();
+  }
+
+  /// New list of comments from Firestore, handled like [_onRemotePosts].
+  void _onRemoteComments(List<Comment> remote) {
+    final Set<String> ids = <String>{
+      for (final Comment comment in remote) comment.id,
+    };
+    _comments = <Comment>[
+      ...remote,
+      for (final Comment comment in _comments)
+        if (!ids.contains(comment.id) &&
+            !_remoteCommentIds.contains(comment.id))
+          comment,
+    ];
+    _remoteCommentIds = ids;
+    _loadAuthors(remote.map((Comment comment) => comment.authorId));
+    notifyListeners();
+  }
+
+  void _onRemoteError(Object error) {
+    // The screen keeps showing the last data; the next snapshot fixes it.
+    debugPrint('Firestore error: $error');
+  }
+
+  /// Loads the profiles of authors that are not known yet, so their posts
+  /// show the right username instead of "deleted_user".
+  void _loadAuthors(Iterable<String> userIds) {
+    final Future<AppUser?> Function(String userId)? load = _loadUser;
+    if (load == null) return;
+    for (final String id in userIds.toSet()) {
+      if (_requestedUserIds.contains(id)) continue;
+      if (_users.any((AppUser user) => user.id == id)) continue;
+      _requestedUserIds.add(id);
+      unawaited(_loadAuthor(load, id));
+    }
+  }
+
+  Future<void> _loadAuthor(
+    Future<AppUser?> Function(String userId) load,
+    String id,
+  ) async {
+    try {
+      final AppUser? user = await load(id);
+      if (user == null || _disposed) return;
+      _putUser(user);
+      notifyListeners();
+    } catch (error) {
+      // Try again with the next snapshot.
+      _requestedUserIds.remove(id);
+      _onRemoteError(error);
+    }
+  }
+
+  /// Adds the user, or replaces the one with the same id.
+  void _putUser(AppUser user) {
+    _users = <AppUser>[
+      for (final AppUser other in _users)
+        if (other.id != user.id) other,
+      user,
+    ];
+  }
+
+  /// Runs a Firestore write without waiting for it. The screen already
+  /// shows the change, and the next snapshot brings the saved version.
+  void _save(Future<void> Function(PostService service) write) {
+    final PostService? service = _postService;
+    if (service == null || !isConnected) return;
+    unawaited(_runSave(() => write(service)));
+  }
+
+  Future<void> _runSave(Future<void> Function() write) async {
+    try {
+      await write();
+    } catch (error) {
+      _onRemoteError(error);
+    }
+  }
+
+  /// Saves the local copy of a Firestore post, e.g. after it was edited.
+  void _saveRemotePost(String postId) {
+    final Post? post = postById(postId);
+    if (post == null || !_remotePostIds.contains(postId)) return;
+    _save((PostService service) => service.savePost(post));
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _postsSubscription?.cancel();
+    _commentsSubscription?.cancel();
+    super.dispose();
+  }
+
   // --------------------------------------------------------------- users
 
-  AppUser get currentUser => userById(SampleData.currentUserId);
+  AppUser get currentUser => userById(currentUserId);
 
   AppUser userById(String id) {
     return _users.firstWhere(
@@ -109,7 +274,7 @@ class AppState extends ChangeNotifier {
   void updateProfile({required String username, required String email}) {
     _users = <AppUser>[
       for (final AppUser user in _users)
-        if (user.id == SampleData.currentUserId)
+        if (user.id == currentUserId)
           user.copyWith(username: username, email: email)
         else
           user,
@@ -254,10 +419,10 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  bool isOwnPost(Post post) => post.authorId == SampleData.currentUserId;
+  bool isOwnPost(Post post) => post.authorId == currentUserId;
 
   /// Posts written by the current user, newest first.
-  List<Post> get myPosts => postsBy(SampleData.currentUserId);
+  List<Post> get myPosts => postsBy(currentUserId);
 
   /// Posts written by [userId], newest first. Used on profiles.
   List<Post> postsBy(String userId) {
@@ -278,9 +443,9 @@ class AppState extends ChangeNotifier {
     Poll? poll,
   }) {
     final Post post = Post(
-      id: 'p_new_${_nextId++}',
+      id: isConnected ? _postService!.newPostId() : 'p_new_${_nextId++}',
       communityId: communityId,
-      authorId: SampleData.currentUserId,
+      authorId: currentUserId,
       title: title.trim(),
       content: content.trim(),
       createdAt: DateTime.now(),
@@ -289,6 +454,10 @@ class AppState extends ChangeNotifier {
       poll: poll,
     );
     _posts = <Post>[post, ..._posts];
+    if (isConnected) {
+      _remotePostIds = <String>{..._remotePostIds, post.id};
+      _save((PostService service) => service.savePost(post));
+    }
     notifyListeners();
     return post;
   }
@@ -320,6 +489,7 @@ class AppState extends ChangeNotifier {
         else
           post,
     ];
+    _saveRemotePost(postId);
     notifyListeners();
   }
 
@@ -333,6 +503,11 @@ class AppState extends ChangeNotifier {
         else
           post,
     ];
+    final int? choice = postById(postId)?.poll?.userChoice;
+    if (_remotePostIds.contains(postId)) {
+      final String userId = currentUserId;
+      _save((PostService s) => s.votePoll(postId, userId, choice));
+    }
     notifyListeners();
   }
 
@@ -348,6 +523,7 @@ class AppState extends ChangeNotifier {
         else
           post,
     ];
+    _saveRemotePost(postId);
     notifyListeners();
   }
 
@@ -361,6 +537,7 @@ class AppState extends ChangeNotifier {
         else
           post,
     ];
+    _saveRemotePost(postId);
     notifyListeners();
   }
 
@@ -387,6 +564,9 @@ class AppState extends ChangeNotifier {
 
   /// Removes the post and all of its comments.
   void deletePost(String postId) {
+    if (_remotePostIds.contains(postId)) {
+      _save((PostService service) => service.deletePost(postId));
+    }
     _posts = <Post>[
       for (final Post post in _posts)
         if (post.id != postId) post,
@@ -412,6 +592,11 @@ class AppState extends ChangeNotifier {
         else
           post,
     ];
+    final int vote = postById(postId)?.userVote ?? 0;
+    if (_remotePostIds.contains(postId)) {
+      final String userId = currentUserId;
+      _save((PostService s) => s.votePost(postId, userId, vote));
+    }
     notifyListeners();
   }
 
@@ -448,7 +633,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Comments written by the current user, newest first.
-  List<Comment> get myComments => commentsBy(SampleData.currentUserId);
+  List<Comment> get myComments => commentsBy(currentUserId);
 
   /// Comments written by [userId], newest first. Used on profiles.
   List<Comment> commentsBy(String userId) {
@@ -466,20 +651,25 @@ class AppState extends ChangeNotifier {
     required String content,
     Comment? replyTo,
   }) {
+    // Comments on a Firestore post are saved there too.
+    final bool remote = _remotePostIds.contains(postId);
     final Comment comment = Comment(
-      id: 'cm_new_${_nextId++}',
+      id: remote ? _postService!.newCommentId() : 'cm_new_${_nextId++}',
       postId: postId,
-      authorId: SampleData.currentUserId,
+      authorId: currentUserId,
       content: content.trim(),
       createdAt: DateTime.now(),
       parentId: replyTo == null ? null : (replyTo.parentId ?? replyTo.id),
     );
     _comments = <Comment>[..._comments, comment];
+    if (remote) {
+      _remoteCommentIds = <String>{..._remoteCommentIds, comment.id};
+      _save((PostService service) => service.saveComment(comment));
+    }
     notifyListeners();
   }
 
-  bool isOwnComment(Comment comment) =>
-      comment.authorId == SampleData.currentUserId;
+  bool isOwnComment(Comment comment) => comment.authorId == currentUserId;
 
   /// Replaces the text of one of the current user's comments and marks it
   /// as edited. Empty text and other users' comments are ignored.
@@ -493,6 +683,10 @@ class AppState extends ChangeNotifier {
         else
           comment,
     ];
+    final Comment? edited = commentById(commentId);
+    if (edited != null && _remoteCommentIds.contains(commentId)) {
+      _save((PostService service) => service.saveComment(edited));
+    }
     notifyListeners();
   }
 
@@ -503,6 +697,15 @@ class AppState extends ChangeNotifier {
         .where((Comment c) => c.id == commentId)
         .firstOrNull;
     if (target == null || !isOwnComment(target)) return;
+    final List<String> removedRemote = <String>[
+      for (final Comment comment in _comments)
+        if ((comment.id == commentId || comment.parentId == commentId) &&
+            _remoteCommentIds.contains(comment.id))
+          comment.id,
+    ];
+    if (removedRemote.isNotEmpty) {
+      _save((PostService service) => service.deleteComments(removedRemote));
+    }
     _comments = <Comment>[
       for (final Comment comment in _comments)
         if (comment.id != commentId && comment.parentId != commentId) comment,
@@ -520,6 +723,11 @@ class AppState extends ChangeNotifier {
         else
           comment,
     ];
+    final int vote = commentById(commentId)?.userVote ?? 0;
+    if (_remoteCommentIds.contains(commentId)) {
+      final String userId = currentUserId;
+      _save((PostService s) => s.voteComment(commentId, userId, vote));
+    }
     notifyListeners();
   }
 
