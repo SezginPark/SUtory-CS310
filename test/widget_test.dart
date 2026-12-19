@@ -468,6 +468,13 @@ void main() {
     await scrollTo(tester, find.text('su/Film Club'));
     await tester.tap(find.text('su/Film Club'));
     await tester.pumpAndSettle();
+    // Not a member yet, so there is no "+" and a hint asks to join.
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(
+      find.text('Join this community to write posts here.'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('Join').first);
     expect(find.byType(FloatingActionButton), findsOneWidget);
 
     await tapVisible(tester, clubTab('Events'));
@@ -672,7 +679,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapVisible(tester, find.text('Choose a community'));
-    await tester.tap(find.text('su/Events').last);
+    await tester.tap(find.text('su/Dorms').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).at(0),
@@ -706,6 +713,23 @@ void main() {
     expect(find.text('Movie night this week?'), findsOneWidget);
     expect(find.text('Saturday'), findsOneWidget);
     expect(find.text('0 votes'), findsOneWidget);
+  });
+
+  testWidgets('home shows a greeting and the joined communities', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    expect(find.textContaining('Good '), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
+    // Joined communities are in the row, others are not.
+    expect(find.byTooltip('su/Dorms'), findsOneWidget);
+    expect(find.byTooltip('su/Marketplace'), findsNothing);
+
+    await tester.tap(find.byTooltip('su/Dorms'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
   });
 
   testWidgets('feed can be filtered by tag', (WidgetTester tester) async {
@@ -1100,6 +1124,7 @@ void main() {
       PostCard,
       'Free concert tonight?',
     );
+    await scrollTo(tester, concert);
     await tester.tap(
       find.descendant(of: concert, matching: find.byTooltip('Save')),
     );

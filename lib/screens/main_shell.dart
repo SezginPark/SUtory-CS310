@@ -99,6 +99,27 @@ class _MainShellState extends State<MainShell> {
     AppRoutes.openCommunity(context, communityId);
   }
 
+  /// "+" on the Home tab. Posting needs a membership, so a user who joined
+  /// nothing yet is sent to the Communities tab instead of an empty form.
+  void _newPost() {
+    final AppState state = AppStateScope.read(context);
+    if (state.postableCommunities.isNotEmpty) {
+      AppRoutes.openPostForm(context);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Join a community first to write a post.'),
+          action: SnackBarAction(
+            label: 'Browse',
+            onPressed: () => _onTabTapped(AppBottomNav.communitiesTab),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
@@ -176,7 +197,7 @@ class _MainShellState extends State<MainShell> {
             ? FloatingActionButton(
                 heroTag: 'home-new-post',
                 tooltip: 'New post',
-                onPressed: () => AppRoutes.openPostForm(context),
+                onPressed: _newPost,
                 child: const Icon(Icons.add_rounded),
               )
             : null,

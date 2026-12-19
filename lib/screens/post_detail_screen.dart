@@ -131,6 +131,24 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       );
     }
 
+    // A post of a private community is only for its members, even when
+    // it is opened from a link or an old notification.
+    if (!state.canSeePost(post)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Post')),
+        body: Center(
+          child: EmptyState(
+            icon: Icons.lock_outline_rounded,
+            message:
+                'This post is in a private community. Only its members can '
+                'read it.',
+            actionLabel: 'Open the community',
+            onAction: () => AppRoutes.openCommunity(context, post.communityId),
+          ),
+        ),
+      );
+    }
+
     final List<Comment> comments = state.commentsForPost(post.id);
 
     return Scaffold(
