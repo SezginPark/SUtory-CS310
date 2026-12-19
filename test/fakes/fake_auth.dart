@@ -106,4 +106,37 @@ class FakeUserService implements UserService {
 
   @override
   Future<void> saveUser(AppUser user) async => users[user.id] = user;
+
+  /// `savedPostIds` of each user, oldest first like in Firestore.
+  final Map<String, List<String>> saved = <String, List<String>>{};
+
+  /// `goingEventIds` of each user.
+  final Map<String, List<String>> going = <String, List<String>>{};
+
+  @override
+  Future<UserLibrary> loadLibrary(String uid) async {
+    return UserLibrary.fromMap(<String, dynamic>{
+      'savedPostIds': saved[uid] ?? <String>[],
+      'goingEventIds': going[uid] ?? <String>[],
+    });
+  }
+
+  @override
+  Future<void> setPostSaved(String uid, String postId, bool value) async {
+    _setInList(saved.putIfAbsent(uid, () => <String>[]), postId, value);
+  }
+
+  @override
+  Future<void> setGoing(String uid, String eventId, bool value) async {
+    _setInList(going.putIfAbsent(uid, () => <String>[]), eventId, value);
+  }
+
+  /// Like Firestore's arrayUnion / arrayRemove.
+  static void _setInList(List<String> list, String id, bool add) {
+    if (add) {
+      if (!list.contains(id)) list.add(id);
+    } else {
+      list.remove(id);
+    }
+  }
 }

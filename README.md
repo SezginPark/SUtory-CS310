@@ -17,8 +17,8 @@ SUtory aims to fill this gap with a simple, campus-only space where:
 ## Planned Features
 
 - **Authentication:** sign up and log in with a university email
-- **Home feed:** posts from all communities, sortable by newest or vote count
-- **Communities:** browse topic boards (e.g. `su/Courses`, `su/Dorms`, `su/Events`, `su/Lost & Found`, `su/Marketplace`) and join them
+- **Home feed:** a greeting, quick access to your communities, "Hot this week" and posts sortable by New, Hot or Vote Count
+- **Communities:** browse topic boards (e.g. `su/Courses`, `su/Dorms`, `su/Events`, `su/Lost & Found`, `su/Marketplace`), join them or start your own public or private community. Only members can write posts in a community
 - **Posts:** create, edit, and delete your own posts, with optional images
 - **Comments and replies:** threaded discussions with upvote/downvote
 - **Search:** find posts and communities, with filtering
@@ -66,8 +66,8 @@ The app uses the Firebase project `sutory-cs310`:
 
 - **Firebase Authentication** with email and password, for sign up, login and logout.
 - **Cloud Firestore** for the data:
-  - `users/{uid}`: profile (username, email, join date, karma) and the phone's push notification token.
-  - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. If the database is empty, the app adds the starting communities the first time someone logs in, and that user becomes the admin of the sample clubs.
+  - `users/{uid}`: profile (username, email, join date, karma), the phone's push notification token, the user's saved posts (`savedPostIds`) and the events they are going to (`goingEventIds`).
+  - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. If the database is empty, the app adds the starting communities the first time someone logs in, and that user becomes the admin of the sample clubs. A community a student creates also stores `createdBy`; its creator is the first member and admin.
   - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id. A photo added to a post is made smaller on the phone and saved inside the post, so no paid Firebase Storage is needed.
   - `notifications/{id}`: notifications for comments, replies and upvotes.
 - **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.

@@ -10,11 +10,13 @@ import 'package:sutory/screens/notification_settings_screen.dart';
 import 'package:sutory/screens/notifications_screen.dart';
 import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
+import 'package:sutory/state/app_state.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
 import 'package:sutory/widgets/community_tile.dart';
 import 'package:sutory/widgets/event_card.dart';
 import 'package:sutory/widgets/official_badge.dart';
+import 'package:sutory/widgets/pill_dropdown.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
@@ -123,6 +125,10 @@ Future<void> logIn(WidgetTester tester) async {
 /// Switches the Home Feed from the user's communities to all communities,
 /// so posts from communities the user has not joined are shown too.
 Future<void> showAllCommunities(WidgetTester tester) async {
+  // The greeting and "Hot this week" sit above the filter bar, so on a
+  // small screen it has to be scrolled into view first.
+  await tester.ensureVisible(find.byTooltip('Feed options'));
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Feed options'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('All communities').last);
@@ -165,9 +171,13 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
 /// see whether a second tap follows (double tap upvotes), so the test waits
 /// for that too.
 Future<void> openPost(WidgetTester tester, String title) async {
-  await tester.ensureVisible(find.text(title));
+  // The title may also be in "Hot this week"; use the post card.
+  final Finder card = find
+      .descendant(of: find.byType(PostCard), matching: find.text(title))
+      .first;
+  await tester.ensureVisible(card);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(title));
+  await tester.tap(card);
   await tester.pump(kDoubleTapTimeout);
   await tester.pumpAndSettle();
 }
@@ -468,6 +478,13 @@ void main() {
     await scrollTo(tester, find.text('su/Film Club'));
     await tester.tap(find.text('su/Film Club'));
     await tester.pumpAndSettle();
+    // Not a member yet, so there is no "+" and a hint asks to join.
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(
+      find.text('Join this community to write posts here.'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('Join').first);
     expect(find.byType(FloatingActionButton), findsOneWidget);
 
     await tapVisible(tester, clubTab('Events'));
@@ -672,7 +689,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapVisible(tester, find.text('Choose a community'));
-    await tester.tap(find.text('su/Events').last);
+    await tester.tap(find.text('su/Dorms').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).at(0),
@@ -706,6 +723,81 @@ void main() {
     expect(find.text('Movie night this week?'), findsOneWidget);
     expect(find.text('Saturday'), findsOneWidget);
     expect(find.text('0 votes'), findsOneWidget);
+  });
+
+  testWidgets('home shows a greeting and the joined communities', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    expect(find.textContaining('Good '), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
+    // Joined communities are in the row, others are not.
+    expect(find.byTooltip('su/Dorms'), findsOneWidget);
+    expect(find.byTooltip('su/Marketplace'), findsNothing);
+
+    await tester.tap(find.byTooltip('su/Dorms'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+  });
+
+  testWidgets('a student creates a community and becomes its admin', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New community'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Community'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Create community'));
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Description is required'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'courses');
+    await tester.pumpAndSettle();
+    expect(find.text('This name is already taken'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Photography');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Share your best campus photos',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('su/Photography'), findsOneWidget);
+    await tapVisible(tester, find.text('Create community'));
+    expect(find.text('Community created'), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text("You're an admin"), findsOneWidget);
+    // Members can post right away.
+    expect(find.byTooltip('New post in su/Photography'), findsOneWidget);
+  });
+
+  testWidgets('See all in Hot this week sorts the feed by Hot', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    expect(find.text('Hot this week'), findsOneWidget);
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Sort options'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(PillDropdown<PostSort>),
+        matching: find.textContaining('Hot'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('feed can be filtered by tag', (WidgetTester tester) async {
@@ -874,6 +966,8 @@ void main() {
       of: find.widgetWithText(PostCard, 'Best CS310 resources?'),
       matching: find.byTooltip('Share'),
     );
+    await tester.ensureVisible(share);
+    await tester.pumpAndSettle();
     await tester.tap(share);
     await tester.pumpAndSettle();
     expect(find.text('Share post'), findsOneWidget);
@@ -1100,6 +1194,7 @@ void main() {
       PostCard,
       'Free concert tonight?',
     );
+    await scrollTo(tester, concert);
     await tester.tap(
       find.descendant(of: concert, matching: find.byTooltip('Save')),
     );
