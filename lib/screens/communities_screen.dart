@@ -5,6 +5,7 @@ import '../models/community.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
 import '../widgets/community_tile.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_error.dart';
@@ -62,17 +63,18 @@ class CommunitiesScreen extends StatelessWidget {
 
     return ResponsiveCenter(
       child: ListView.separated(
-        // Room at the bottom so the "New community" button covers nothing.
         padding: const EdgeInsets.only(
           top: AppSpacing.sm,
-          bottom: AppSpacing.fabClearance,
+          bottom: AppSpacing.xl,
         ),
-        itemCount: communities.length,
+        // The first row starts a new community.
+        itemCount: communities.length + 1,
         separatorBuilder: (BuildContext context, int index) {
-          return const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg);
+          return const Divider(indent: 72, height: 1);
         },
         itemBuilder: (BuildContext context, int index) {
-          final Community community = communities[index];
+          if (index == 0) return const _NewCommunityRow();
+          final Community community = communities[index - 1];
           return CommunityTile(
             key: ValueKey<String>(community.id),
             community: community,
@@ -80,6 +82,57 @@ class CommunitiesScreen extends StatelessWidget {
             onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
           );
         },
+      ),
+    );
+  }
+}
+
+/// "New community" row at the top of the list: opens the form to start a
+/// public or private community.
+class _NewCommunityRow extends StatelessWidget {
+  const _NewCommunityRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return InkWell(
+      onTap: () => AppRoutes.openCommunityForm(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: p.accentSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.add_rounded, color: p.accent),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'New community',
+                    style: context.text.cardTitle.copyWith(color: p.accent),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Start your own public or private community',
+                    style: context.text.meta,
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: p.textTertiary),
+          ],
+        ),
       ),
     );
   }

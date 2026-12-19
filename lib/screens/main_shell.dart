@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/create_sheet.dart';
 import '../widgets/dialogs/join_with_link_dialog.dart';
 import 'communities_screen.dart';
 import 'home_feed_screen.dart';
@@ -99,27 +100,6 @@ class _MainShellState extends State<MainShell> {
     AppRoutes.openCommunity(context, communityId);
   }
 
-  /// "+" on the Home tab. Posting needs a membership, so a user who joined
-  /// nothing yet is sent to the Communities tab instead of an empty form.
-  void _newPost() {
-    final AppState state = AppStateScope.read(context);
-    if (state.postableCommunities.isNotEmpty) {
-      AppRoutes.openPostForm(context);
-      return;
-    }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Join a community first to write a post.'),
-          action: SnackBarAction(
-            label: 'Browse',
-            onPressed: () => _onTabTapped(AppBottomNav.communitiesTab),
-          ),
-        ),
-      );
-  }
-
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
@@ -193,27 +173,10 @@ class _MainShellState extends State<MainShell> {
             ],
           ),
         ),
-        floatingActionButton: _isSearching
-            ? null
-            : switch (index) {
-                AppBottomNav.homeTab => FloatingActionButton(
-                  heroTag: 'home-new-post',
-                  tooltip: 'New post',
-                  onPressed: _newPost,
-                  child: const Icon(Icons.add_rounded),
-                ),
-                AppBottomNav.communitiesTab => FloatingActionButton.extended(
-                  heroTag: 'new-community',
-                  tooltip: 'New community',
-                  onPressed: () => AppRoutes.openCommunityForm(context),
-                  icon: const Icon(Icons.group_add_outlined),
-                  label: const Text('New community'),
-                ),
-                _ => null,
-              },
         bottomNavigationBar: AppBottomNav(
           currentIndex: index,
           onTap: _onTabTapped,
+          onCreate: () => showCreateSheet(context),
         ),
       ),
     );

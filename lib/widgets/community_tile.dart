@@ -4,12 +4,13 @@ import '../models/community.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import 'community_avatar.dart';
 import 'join_button.dart';
 import 'official_badge.dart';
 import 'private_badge.dart';
-import 'user_avatar.dart';
 
-/// One community row: avatar, name, member count and a Join button.
+/// One community row: avatar, name, member count, description and a Join
+/// button.
 /// Used on the Communities screen and in search results.
 class CommunityTile extends StatelessWidget {
   const CommunityTile({
@@ -36,7 +37,7 @@ class CommunityTile extends StatelessWidget {
         ),
         child: Row(
           children: <Widget>[
-            UserAvatar(name: community.name),
+            CommunityAvatar(name: community.name, radius: 22),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
@@ -69,6 +70,17 @@ class CommunityTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (community.description.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      community.description,
+                      style: context.text.meta.copyWith(
+                        color: context.palette.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),

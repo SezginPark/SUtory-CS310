@@ -194,6 +194,29 @@ Future<void> tapName(
   await tester.pumpAndSettle();
 }
 
+/// Opens the "⋯" menu of a post (the first one, or the one in [card]) and
+/// taps [action] in it, e.g. Pin, Edit, Delete or Report.
+Future<void> postMenu(
+  WidgetTester tester,
+  String action, {
+  Finder? card,
+}) async {
+  final Finder button = card == null
+      ? find.byTooltip('More options').first
+      : find.descendant(of: card, matching: find.byTooltip('More options'));
+  await tapVisible(tester, button);
+  await tester.tap(find.text(action).last);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the post form from Create in the bottom bar.
+Future<void> openCreatePostForm(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Create'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Post').last);
+  await tester.pumpAndSettle();
+}
+
 /// Taps [finder] twice quickly.
 Future<void> doubleTap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
@@ -395,15 +418,13 @@ void main() {
       findsOneWidget,
     );
 
+    await postMenu(tester, 'Unpin', card: welcome);
+    expect(find.text('Pinned by admins'), findsNothing);
     await tapVisible(
       tester,
-      find.descendant(of: welcome, matching: find.text('Unpin')),
+      find.descendant(of: welcome, matching: find.byTooltip('More options')),
     );
-    expect(find.text('Pinned by admins'), findsNothing);
-    expect(
-      find.descendant(of: welcome, matching: find.text('Pin')),
-      findsOneWidget,
-    );
+    expect(find.text('Pin'), findsOneWidget);
   });
 
   testWidgets('official clubs list their events', (WidgetTester tester) async {
@@ -478,18 +499,17 @@ void main() {
     await scrollTo(tester, find.text('su/Film Club'));
     await tester.tap(find.text('su/Film Club'));
     await tester.pumpAndSettle();
-    // Not a member yet, so there is no "+" and a hint asks to join.
-    expect(find.byType(FloatingActionButton), findsNothing);
+    // Not a member yet, so a hint asks to join.
     expect(
       find.text('Join this community to write posts here.'),
       findsOneWidget,
     );
     await tapVisible(tester, find.text('Join').first);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.text('Join this community to write posts here.'), findsNothing);
 
     await tapVisible(tester, clubTab('Events'));
     expect(find.text('Sci-fi movie night'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('New event'), findsNothing);
   });
 
   testWidgets('bottom navigation switches between the three tabs', (
@@ -642,8 +662,7 @@ void main() {
     await pumpApp(tester);
     await logIn(tester);
 
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
+    await openCreatePostForm(tester);
     expect(find.text('New Post'), findsOneWidget);
 
     await tapVisible(tester, find.text('Post'));
@@ -685,8 +704,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await logIn(tester);
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
+    await openCreatePostForm(tester);
 
     await tapVisible(tester, find.text('Choose a community'));
     await tester.tap(find.text('su/Dorms').last);
@@ -776,8 +794,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CommunityScreen), findsOneWidget);
     expect(find.text("You're an admin"), findsOneWidget);
-    // Members can post right away.
-    expect(find.byTooltip('New post in su/Photography'), findsOneWidget);
+    // Members can post right away: Create opens the form with the new
+    // community already chosen.
+    await openCreatePostForm(tester);
+    expect(find.text('New Post'), findsOneWidget);
+    expect(find.text('su/Photography'), findsOneWidget);
   });
 
   testWidgets('See all in Hot this week sorts the feed by Hot', (
@@ -857,14 +878,18 @@ void main() {
       findsNothing,
     );
 
-    await tapVisible(tester, find.text('Mark sold'));
+    await postMenu(tester, 'Mark sold', card: textbook);
     expect(
       find.descendant(of: textbook, matching: find.text('Sold')),
       findsOneWidget,
     );
 
-    await tapVisible(tester, find.text('Reopen'));
+    await postMenu(tester, 'Reopen', card: textbook);
     expect(find.text('Sold'), findsNothing);
+    await tapVisible(
+      tester,
+      find.descendant(of: textbook, matching: find.byTooltip('More options')),
+    );
     expect(find.text('Mark sold'), findsOneWidget);
   });
 
@@ -1093,7 +1118,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Private community'), findsOneWidget);
     expect(find.textContaining('This community is private'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
 
     await tester.tap(find.text('Request'));
     await tester.pumpAndSettle();
@@ -1363,7 +1387,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selling my CS201 textbook'), findsOneWidget);
-    await tapVisible(tester, find.text('Delete').first);
+    await postMenu(tester, 'Delete');
     expect(find.text('Delete post?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
@@ -1378,7 +1402,7 @@ void main() {
     await pumpApp(tester);
     await logIn(tester);
 
-    await tapVisible(tester, find.text('Report').first);
+    await postMenu(tester, 'Report');
     expect(find.text('Report post'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Report'));
@@ -1421,7 +1445,7 @@ void main() {
 
       // Home Feed -> Post Detail -> Report dialog -> comments.
       await openPost(tester, 'Anyone selling a used calculator?');
-      await tapVisible(tester, find.text('Report').first);
+      await postMenu(tester, 'Report');
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
@@ -1439,8 +1463,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Create Post form with validation errors.
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pumpAndSettle();
+      await openCreatePostForm(tester);
       await tapVisible(tester, find.text('Post'));
       await tapVisible(tester, find.text('Add image'));
       await tapVisible(tester, find.text('Add poll'));
@@ -1472,7 +1495,10 @@ void main() {
       await tester.tap(find.text('su/Courses'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Course questions and discussions · 1.2k members'),
+        find.descendant(
+          of: find.byType(CommunityScreen),
+          matching: find.text('Course questions and discussions'),
+        ),
         findsOneWidget,
       );
       await tester.pageBack();
@@ -1533,7 +1559,7 @@ void main() {
       await tapVisible(tester, profileTab('Comments'));
       await tapVisible(tester, profileTab('Saved'));
       await tapVisible(tester, profileTab('Posts'));
-      await tapVisible(tester, find.text('Delete').first);
+      await postMenu(tester, 'Delete');
       expect(find.text('Delete post?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -1639,10 +1665,8 @@ void main() {
   });
 
   group('photos in posts', () {
-    Future<void> openCreatePost(WidgetTester tester) async {
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pumpAndSettle();
-    }
+    Future<void> openCreatePost(WidgetTester tester) =>
+        openCreatePostForm(tester);
 
     testWidgets('Add image attaches the photo chosen on the phone', (
       WidgetTester tester,
