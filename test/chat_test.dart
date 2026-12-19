@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sutory/data/sample_data.dart';
 import 'package:sutory/models/chat.dart';
 import 'package:sutory/screens/chat_screen.dart';
 import 'package:sutory/screens/messages_screen.dart';
 import 'package:sutory/services/chat_service.dart';
 
-import 'fakes/fake_auth.dart';
 import 'widget_test.dart'
     show logIn, pumpApp, showAllCommunities, tapName, tapVisible;
 
-/// The account used by [logIn].
-final String me = fakeUid('student@sabanciuniv.edu');
+/// The signed-in user. These tests run without Firebase, so after [logIn]
+/// the app keeps the placeholder user of the sample data.
+const String me = SampleData.currentUserId;
 
 /// A sample user who posts in Marketplace.
 const String dealer = 'u_calc_dealer';
