@@ -21,10 +21,14 @@ class MetaLine extends StatefulWidget {
     super.key,
     required this.parts,
     this.showAlumniBadge = false,
+    this.style,
   });
 
   final List<MetaPart> parts;
   final bool showAlumniBadge;
+
+  /// Text style of the line; the small grey meta style by default.
+  final TextStyle? style;
 
   @override
   State<MetaLine> createState() => _MetaLineState();
@@ -69,7 +73,7 @@ class _MetaLineState extends State<MetaLine> {
 
     final Widget line = Text.rich(
       TextSpan(children: spans),
-      style: context.text.meta,
+      style: widget.style ?? context.text.meta,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );

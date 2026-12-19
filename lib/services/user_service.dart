@@ -1,6 +1,30 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/app_user.dart';
+import '../models/firestore_fields.dart';
+
+/// What a user keeps for themselves: the posts they saved, most recently
+/// saved first, and the events they said they are going to.
+class UserLibrary {
+  const UserLibrary({
+    this.savedPostIds = const <String>[],
+    this.goingEventIds = const <String>[],
+  });
+
+  final List<String> savedPostIds;
+  final List<String> goingEventIds;
+
+  /// Reads the lists from a `users/{uid}` document. In Firestore the saved
+  /// posts are stored oldest first (new ones are appended), so they are
+  /// turned around here.
+  factory UserLibrary.fromMap(Map<String, dynamic>? map) {
+    final Map<String, dynamic> data = map ?? const <String, dynamic>{};
+    return UserLibrary(
+      savedPostIds: readStrings(data['savedPostIds']).reversed.toList(),
+      goingEventIds: readStrings(data['goingEventIds']),
+    );
+  }
+}
 
 /// Reads and writes user profiles. The app uses [FirestoreUserService];
 /// tests use a fake that keeps the users in memory.
@@ -10,10 +34,22 @@ abstract class UserService {
 
   /// The profile for [uid], or null if it was never created.
   Future<AppUser?> getUser(String uid);
+
+  /// The user's saved posts and the events they are going to, so both
+  /// are still there after the app is closed or on another phone.
+  Future<UserLibrary> loadLibrary(String uid);
+
+  /// Saves the post for later, or takes it out of the saved list.
+  Future<void> setPostSaved(String uid, String postId, bool saved);
+
+  /// Remembers that the user is going to the event, or takes it back.
+  Future<void> setGoing(String uid, String eventId, bool going);
 }
 
 /// [UserService] backed by the `users` collection in Cloud Firestore.
-/// Each document id is the user's Firebase Auth id.
+/// Each document id is the user's Firebase Auth id. The saved posts are in
+/// `savedPostIds` and the events in `goingEventIds`; only the user can
+/// change their own document (see `firestore.rules`).
 class FirestoreUserService implements UserService {
   FirestoreUserService({FirebaseFirestore? firestore})
     : _firestoreOverride = firestore;
@@ -41,5 +77,33 @@ class FirestoreUserService implements UserService {
     final Object? joinedAt = map['joinedAt'];
     if (joinedAt is Timestamp) map['joinedAt'] = joinedAt.toDate();
     return AppUser.fromMap(uid, map);
+  }
+
+  @override
+  Future<UserLibrary> loadLibrary(String uid) async {
+    final DocumentSnapshot<Map<String, dynamic>> snapshot = await _users
+        .doc(uid)
+        .get();
+    return UserLibrary.fromMap(snapshot.data());
+  }
+
+  @override
+  Future<void> setPostSaved(String uid, String postId, bool saved) {
+    return _setInList(uid, 'savedPostIds', postId, saved);
+  }
+
+  @override
+  Future<void> setGoing(String uid, String eventId, bool going) {
+    return _setInList(uid, 'goingEventIds', eventId, going);
+  }
+
+  /// Adds [id] to the end of the list field, or removes it. Only that one
+  /// id changes, so saving on two phones at once loses nothing.
+  Future<void> _setInList(String uid, String field, String id, bool add) {
+    return _users.doc(uid).set(<String, Object?>{
+      field: add
+          ? FieldValue.arrayUnion(<String>[id])
+          : FieldValue.arrayRemove(<String>[id]),
+    }, SetOptions(merge: true));
   }
 }

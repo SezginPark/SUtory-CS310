@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/create_sheet.dart';
 import '../widgets/dialogs/join_with_link_dialog.dart';
 import 'communities_screen.dart';
 import 'home_feed_screen.dart';
@@ -76,16 +77,21 @@ class _MainShellState extends State<MainShell> {
     final Community? community = state.communityById(communityId);
     if (community == null) return;
     final String name = community.displayName;
-    final String message;
+    String message;
+    Future<String?>? saving;
     if (community.isJoined) {
       message = "You're already in $name";
     } else if (community.isPrivate) {
-      if (!community.isRequested) state.toggleJoin(communityId);
+      if (!community.isRequested) saving = state.toggleJoin(communityId);
       message = 'Request sent to $name';
     } else {
-      state.toggleJoin(communityId);
+      saving = state.toggleJoin(communityId);
       message = 'You joined $name';
     }
+    // If saving the join failed, say so instead.
+    final String? error = saving == null ? null : await saving;
+    if (!mounted) return;
+    if (error != null) message = error;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -167,17 +173,10 @@ class _MainShellState extends State<MainShell> {
             ],
           ),
         ),
-        floatingActionButton: index == AppBottomNav.homeTab && !_isSearching
-            ? FloatingActionButton(
-                heroTag: 'home-new-post',
-                tooltip: 'New post',
-                onPressed: () => AppRoutes.openPostForm(context),
-                child: const Icon(Icons.add_rounded),
-              )
-            : null,
         bottomNavigationBar: AppBottomNav(
           currentIndex: index,
           onTap: _onTabTapped,
+          onCreate: () => showCreateSheet(context),
         ),
       ),
     );

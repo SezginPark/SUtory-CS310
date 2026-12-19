@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 
-/// Up arrow, score and down arrow. Vertical on post cards, horizontal on
-/// comments. The arrow of the user's current vote is highlighted.
+/// Up arrow, score and down arrow in one row.
+///
+/// On posts it is a rounded pill ([pill] true) that takes the color of the
+/// user's vote, like on the big social apps: orange after an upvote, blue
+/// after a downvote. On comments it is the same row without the pill.
 class VoteControl extends StatelessWidget {
   const VoteControl({
     super.key,
@@ -12,7 +16,7 @@ class VoteControl extends StatelessWidget {
     required this.userVote,
     required this.onUpvote,
     required this.onDownvote,
-    this.axis = Axis.vertical,
+    this.pill = false,
   });
 
   final int score;
@@ -21,46 +25,61 @@ class VoteControl extends StatelessWidget {
   final int userVote;
   final VoidCallback onUpvote;
   final VoidCallback onDownvote;
-  final Axis axis;
+  final bool pill;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
-    // The score takes the color of the user's vote.
-    final Color scoreColor = switch (userVote) {
+    final Color? voteColor = switch (userVote) {
       1 => p.upvote,
       -1 => p.downvote,
-      _ => p.textSecondary,
+      _ => null,
     };
+    // In a colored pill everything is white; otherwise the active arrow
+    // and the score take the vote's color.
+    final bool colored = pill && voteColor != null;
+    final Color idle = colored ? Colors.white : p.textSecondary;
+    final Color scoreColor = colored ? Colors.white : (voteColor ?? idle);
 
-    final List<Widget> children = <Widget>[
-      _VoteArrow(
-        icon: Icons.arrow_drop_up,
-        tooltip: 'Upvote',
-        isActive: userVote == 1,
-        activeColor: p.upvote,
-        onPressed: onUpvote,
-      ),
-      Text(
-        Formatters.compactCount(score),
-        style: context.text.label.copyWith(
-          color: scoreColor,
-          fontWeight: FontWeight.w600,
+    final Widget row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        _VoteArrow(
+          icon: userVote == 1
+              ? Icons.arrow_upward_rounded
+              : Icons.arrow_upward_outlined,
+          tooltip: 'Upvote',
+          color: userVote == 1 && !colored ? p.upvote : idle,
+          onPressed: onUpvote,
         ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 18),
+          child: Text(
+            Formatters.compactCount(score),
+            textAlign: TextAlign.center,
+            style: context.text.label.copyWith(
+              color: scoreColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        _VoteArrow(
+          icon: Icons.arrow_downward_rounded,
+          tooltip: 'Downvote',
+          color: userVote == -1 && !colored ? p.downvote : idle,
+          onPressed: onDownvote,
+        ),
+      ],
+    );
+    if (!pill) return row;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: voteColor ?? p.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      _VoteArrow(
-        icon: Icons.arrow_drop_down,
-        tooltip: 'Downvote',
-        isActive: userVote == -1,
-        activeColor: p.downvote,
-        onPressed: onDownvote,
-      ),
-    ];
-
-    if (axis == Axis.horizontal) {
-      return Row(mainAxisSize: MainAxisSize.min, children: children);
-    }
-    return Column(mainAxisSize: MainAxisSize.min, children: children);
+      child: row,
+    );
   }
 }
 
@@ -68,27 +87,24 @@ class _VoteArrow extends StatelessWidget {
   const _VoteArrow({
     required this.icon,
     required this.tooltip,
-    required this.isActive,
-    required this.activeColor,
+    required this.color,
     required this.onPressed,
   });
 
   final IconData icon;
   final String tooltip;
-  final bool isActive;
-  final Color activeColor;
+  final Color color;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       icon: Icon(icon),
-      iconSize: 28,
+      iconSize: 19,
       tooltip: tooltip,
-      color: isActive ? activeColor : context.palette.textTertiary,
+      color: color,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 28),
-      // Keep the arrows close to the score, as in the wireframes.
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
       style: IconButton.styleFrom(
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
