@@ -97,6 +97,31 @@ class Validators {
     return null;
   }
 
+  /// Name of a new community, shown with the su/ prefix. [isTaken] tells
+  /// whether another community already uses the name.
+  static String? communityName(
+    String? value, {
+    bool Function(String)? isTaken,
+  }) {
+    final String text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Name is required';
+    if (text.length < 3) return 'Name must be at least 3 characters';
+    if (text.length > 24) return 'Name must be at most 24 characters';
+    if (!RegExp(r"^[\p{L}\p{N} &'\-]+$", unicode: true).hasMatch(text)) {
+      return 'Use letters, numbers, spaces, & and -';
+    }
+    if (isTaken?.call(text) ?? false) return 'This name is already taken';
+    return cleanText(text);
+  }
+
+  static String? communityDescription(String? value) {
+    final String text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Description is required';
+    if (text.length < 10) return 'Description must be at least 10 characters';
+    if (text.length > 120) return 'Description must be at most 120 characters';
+    return cleanText(text);
+  }
+
   static String? postContent(String? value) {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Content is required';

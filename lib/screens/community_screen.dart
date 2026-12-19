@@ -64,8 +64,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final AppState state = AppStateScope.of(context);
     final Community? community = state.communityById(widget.communityId);
 
-    if (community == null &&
-        state.communitiesStatus != LoadStatus.ready) {
+    if (community == null && state.communitiesStatus != LoadStatus.ready) {
       // Still loading from the database, or loading failed.
       return Scaffold(
         appBar: AppBar(title: const Text('Community')),
@@ -108,7 +107,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ),
       if (!community.canSeePosts)
         _LockedMessage(isRequested: community.isRequested)
-      else if (community.isOfficial)
+      else if (!community.isJoined)
+        _padded(
+          _JoinToPostHint(
+            onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
+          ),
+        ),
+      if (community.canSeePosts && community.isOfficial)
         _padded(
           SegmentedControl<_ClubTab>(
             value: _clubTab,
@@ -162,7 +167,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
   /// "+" for a new post, or for a new event on the Events tab. Only admins
   /// can add events, so other members see no button there.
   Widget? _fab(AppState state, Community community, bool showEvents) {
-    if (!community.canSeePosts) return null;
+    // Only members can post; others see a "Join to post" hint instead.
+    if (!community.isJoined) return null;
     if (!showEvents) {
       return FloatingActionButton(
         heroTag: 'community-new-post',
@@ -199,9 +205,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (posts.isEmpty)
         EmptyState(
           icon: Icons.forum_outlined,
-          message: _tag == null
+          message: _tag != null
+              ? 'No posts tagged "${_tag!.label}" here yet.'
+              : community.isJoined
               ? 'No posts here yet. Tap + to write the first one.'
-              : 'No posts tagged "${_tag!.label}" here yet.',
+              : 'No posts here yet.',
         ),
       for (final Post post in posts)
         _padded(
@@ -345,6 +353,44 @@ class _LockedMessage extends StatelessWidget {
                 'accepts it.'
           : 'This community is private. Tap Request to ask the admins to '
                 'let you in.',
+    );
+  }
+}
+
+/// Shown above the posts of a public community the user has not joined:
+/// they can read everything, but posting needs a membership.
+class _JoinToPostHint extends StatelessWidget {
+  const _JoinToPostHint({required this.onJoinPressed});
+
+  final VoidCallback onJoinPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: p.accentSoft,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.edit_note_rounded, color: p.accent),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Join this community to write posts here.',
+              style: context.text.meta.copyWith(color: p.textPrimary),
+            ),
+          ),
+          TextButton(onPressed: onJoinPressed, child: const Text('Join')),
+        ],
+      ),
     );
   }
 }

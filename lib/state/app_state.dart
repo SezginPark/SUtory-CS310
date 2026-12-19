@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show pow;
 
 import 'package:flutter/foundation.dart';
 
@@ -14,10 +15,12 @@ import '../models/post_tag.dart';
 import '../services/community_service.dart';
 import '../services/post_service.dart';
 import '../services/push_service.dart';
+import '../services/user_service.dart';
 
 /// How a list of posts is ordered.
 enum PostSort {
   newest('New'),
+  hot('Hot'),
   voteCount('Vote Count');
 
   const PostSort(this.label);
@@ -61,10 +64,12 @@ class AppState extends ChangeNotifier {
     PostService? postService,
     CommunityService? communityService,
     PushService? pushService,
+    UserService? userService,
     Future<AppUser?> Function(String userId)? loadUser,
   }) : _postService = postService,
        _communityService = communityService,
        _pushService = pushService,
+       _userService = userService,
        _loadUser = loadUser {
     final DateTime start = now ?? DateTime.now();
     _users = SampleData.users();
@@ -110,6 +115,9 @@ class AppState extends ChangeNotifier {
   /// Registers the phone for push notifications after login.
   final PushService? _pushService;
 
+  /// Keeps the user's saved posts and the events they are going to.
+  final UserService? _userService;
+
   /// Loads the profile of a user who wrote a post or comment in Firestore.
   final Future<AppUser?> Function(String userId)? _loadUser;
 
@@ -147,6 +155,7 @@ class AppState extends ChangeNotifier {
     _userId = profile.id;
     _putUser(profile);
     _connectCommunities(profile.id);
+    _loadLibrary(profile.id);
     final PostService? service = _postService;
     if (service == null) {
       notifyListeners();
@@ -167,6 +176,46 @@ class AppState extends ChangeNotifier {
     final PushService? push = _pushService;
     if (push != null) unawaited(_runSave(() => push.register(profile.id)));
     notifyListeners();
+  }
+
+  /// Loads the posts the user saved and the events they are going to.
+  /// What was saved on this phone before login is dropped, because it
+  /// belonged to nobody; anything the user saves while the list loads is
+  /// kept.
+  void _loadLibrary(String userId) {
+    final UserService? service = _userService;
+    if (service == null) return;
+    _savedPostIds = <String>[];
+    _events = <ClubEvent>[
+      for (final ClubEvent event in _events) event.copyWith(isGoing: false),
+    ];
+    unawaited(() async {
+      try {
+        final UserLibrary library = await service.loadLibrary(userId);
+        if (_disposed || _userId != userId) return;
+        _savedPostIds = <String>[
+          ..._savedPostIds,
+          for (final String id in library.savedPostIds)
+            if (!_savedPostIds.contains(id)) id,
+        ];
+        final Set<String> going = library.goingEventIds.toSet();
+        _events = <ClubEvent>[
+          for (final ClubEvent event in _events)
+            going.contains(event.id) ? event.copyWith(isGoing: true) : event,
+        ];
+        notifyListeners();
+      } catch (error) {
+        _onRemoteError(error);
+      }
+    }());
+  }
+
+  /// Saves a change of the user's own lists without waiting for it.
+  void _saveLibrary(Future<void> Function(UserService service, String uid) w) {
+    final UserService? service = _userService;
+    final String? userId = _userId;
+    if (service == null || userId == null) return;
+    unawaited(_runSave(() => w(service, userId)));
   }
 
   /// New list of posts from Firestore. It replaces the earlier Firestore
@@ -399,12 +448,27 @@ class AppState extends ChangeNotifier {
     return communityById(communityId)?.isAdmin(currentUserId) ?? false;
   }
 
-  /// Communities the user can write a post in: every public one, and the
-  /// private ones the user is a member of.
+  /// Communities the user can write a post in: only the ones they joined.
+  /// Public communities can be read without joining, but posting needs a
+  /// membership, like on any forum.
   List<Community> get postableCommunities => <Community>[
     for (final Community community in _communities)
-      if (community.canSeePosts) community,
+      if (community.isJoined) community,
   ];
+
+  /// Whether the current user can write a post in the community.
+  bool canPostIn(String communityId) =>
+      communityById(communityId)?.isJoined ?? false;
+
+  /// Whether the current user may read [post]. Posts of a private community
+  /// are only for its members. While the communities are still loading
+  /// nothing is known yet, so posts are hidden until they arrive; a post
+  /// whose community no longer exists stays visible.
+  bool canSeePost(Post post) {
+    final Community? community = communityById(post.communityId);
+    if (community == null) return _communitiesStatus == LoadStatus.ready;
+    return community.canSeePosts;
+  }
 
   /// Joins the community, or leaves it if the user already joined. For a
   /// private community the user is not in, it sends a join request to the
@@ -418,6 +482,13 @@ class AppState extends ChangeNotifier {
     final Community? before = communityById(communityId);
     if (before == null) return null;
     final String userId = currentUserId;
+    // An admin who leaves gives up the role, but the last admin has to
+    // hand it to someone first, or nobody could answer join requests.
+    final bool leavingAdmin = before.isJoined && before.isAdmin(userId);
+    if (leavingAdmin && before.adminIds.length == 1) {
+      return "You're the only admin of ${before.displayName}. Make another "
+          'member an admin before leaving.';
+    }
     _updateCommunity(communityId, (Community community) {
       if (community.isPrivate && !community.isJoined) {
         return community.copyWith(isRequested: !community.isRequested);
@@ -425,6 +496,12 @@ class AppState extends ChangeNotifier {
       return community.copyWith(
         isJoined: !community.isJoined,
         memberCount: community.memberCount + (community.isJoined ? -1 : 1),
+        adminIds: leavingAdmin
+            ? <String>[
+                for (final String id in community.adminIds)
+                  if (id != userId) id,
+              ]
+            : null,
       );
     });
     final CommunityService? service = _connectedCommunityService;
@@ -434,6 +511,7 @@ class AppState extends ChangeNotifier {
         await service.setRequested(communityId, userId, !before.isRequested);
       } else {
         await service.setMember(communityId, userId, !before.isJoined);
+        if (leavingAdmin) await service.setAdmin(communityId, userId, false);
       }
       return null;
     } catch (error) {
@@ -449,6 +527,7 @@ class AppState extends ChangeNotifier {
             isJoined: before.isJoined,
             isRequested: before.isRequested,
             memberCount: before.memberCount,
+            adminIds: before.adminIds,
           ),
         );
       }
@@ -456,6 +535,56 @@ class AppState extends ChangeNotifier {
           ? error.message
           : 'Could not save. Please try again.';
     }
+  }
+
+  /// Creates a community with the current user as its first member and
+  /// admin, and returns it. The name must not be taken yet. When the
+  /// communities come from Firestore the community is saved there; if that
+  /// fails it is removed again and a [CommunityException] is thrown.
+  Future<Community> createCommunity({
+    required String name,
+    required String description,
+    bool isPrivate = false,
+  }) async {
+    final String cleanName = name.trim();
+    if (isCommunityNameTaken(cleanName)) {
+      throw const CommunityException('A community with this name exists.');
+    }
+    final CommunityService? service = _connectedCommunityService;
+    final Community community = Community(
+      id: service?.newCommunityId() ?? 'c_new_${_nextId++}',
+      name: cleanName,
+      description: description.trim(),
+      memberCount: 1,
+      isJoined: true,
+      isPrivate: isPrivate,
+      adminIds: <String>[currentUserId],
+    );
+    _communities = <Community>[..._communities, community];
+    notifyListeners();
+    if (service == null) return community;
+    try {
+      await service.createCommunity(community, creatorId: currentUserId);
+      return community;
+    } catch (error) {
+      if (!_disposed) {
+        _communities = <Community>[
+          for (final Community other in _communities)
+            if (other.id != community.id) other,
+        ];
+        notifyListeners();
+      }
+      if (error is CommunityException) rethrow;
+      throw const CommunityException('Could not save. Please try again.');
+    }
+  }
+
+  /// Whether a community already uses this name (case is ignored).
+  bool isCommunityNameTaken(String name) {
+    final String wanted = name.trim().toLowerCase();
+    return _communities.any(
+      (Community community) => community.name.toLowerCase() == wanted,
+    );
   }
 
   // ------------------------------------------------- members and admins
@@ -725,13 +854,17 @@ class AppState extends ChangeNotifier {
 
   /// "I'm going", or takes it back.
   void toggleGoing(String eventId) {
+    final ClubEvent? event = eventById(eventId);
+    if (event == null) return;
+    final bool going = !event.isGoing;
     _events = <ClubEvent>[
-      for (final ClubEvent event in _events)
-        if (event.id == eventId)
-          event.copyWith(isGoing: !event.isGoing)
-        else
-          event,
+      for (final ClubEvent other in _events)
+        if (other.id == eventId) other.copyWith(isGoing: going) else other,
     ];
+    _saveLibrary(
+      (UserService service, String uid) =>
+          service.setGoing(uid, eventId, going),
+    );
     notifyListeners();
   }
 
@@ -748,7 +881,8 @@ class AppState extends ChangeNotifier {
     final List<Post> result = <Post>[
       for (final Post post in _posts)
         if ((communityId == null || post.communityId == communityId) &&
-            (tag == null || post.tag == tag))
+            (tag == null || post.tag == tag) &&
+            canSeePost(post))
           post,
     ];
     _sortPosts(result, sort);
@@ -795,11 +929,14 @@ class AppState extends ChangeNotifier {
   /// Posts written by the current user, newest first.
   List<Post> get myPosts => postsBy(currentUserId);
 
-  /// Posts written by [userId], newest first. Used on profiles.
+  /// Posts written by [userId], newest first. Used on profiles. Another
+  /// user's posts in a private community the current user is not in are
+  /// left out; the user's own posts are always listed.
   List<Post> postsBy(String userId) {
     final List<Post> result = <Post>[
       for (final Post post in _posts)
-        if (post.authorId == userId) post,
+        if (post.authorId == userId && (isOwnPost(post) || canSeePost(post)))
+          post,
     ];
     _sortPosts(result, PostSort.newest);
     return result;
@@ -916,12 +1053,17 @@ class AppState extends ChangeNotifier {
 
   /// Saves the post for later, or takes it out of the saved list.
   void toggleSaved(String postId) {
-    _savedPostIds = isSaved(postId)
-        ? <String>[
+    final bool save = !isSaved(postId);
+    _savedPostIds = save
+        ? <String>[postId, ..._savedPostIds]
+        : <String>[
             for (final String id in _savedPostIds)
               if (id != postId) id,
-          ]
-        : <String>[postId, ..._savedPostIds];
+          ];
+    _saveLibrary(
+      (UserService service, String uid) =>
+          service.setPostSaved(uid, postId, save),
+    );
     notifyListeners();
   }
 
@@ -929,7 +1071,8 @@ class AppState extends ChangeNotifier {
   List<Post> get savedPosts {
     return <Post>[
       for (final String id in _savedPostIds)
-        if (postById(id) case final Post post) post,
+        if (postById(id) case final Post post)
+          if (canSeePost(post)) post,
     ];
   }
 
@@ -1015,12 +1158,19 @@ class AppState extends ChangeNotifier {
   /// Comments written by the current user, newest first.
   List<Comment> get myComments => commentsBy(currentUserId);
 
-  /// Comments written by [userId], newest first. Used on profiles.
+  /// Comments written by [userId], newest first. Used on profiles. Comments
+  /// under posts the current user cannot see are left out.
   List<Comment> commentsBy(String userId) {
     return <Comment>[
       for (final Comment comment in _comments)
-        if (comment.authorId == userId) comment,
+        if (comment.authorId == userId && _canSeeComment(comment)) comment,
     ]..sort((Comment a, Comment b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  bool _canSeeComment(Comment comment) {
+    if (isOwnComment(comment)) return true;
+    final Post? post = postById(comment.postId);
+    return post == null || canSeePost(post);
   }
 
   /// Adds a comment by the current user. When [replyTo] is given the new
@@ -1201,7 +1351,7 @@ class AppState extends ChangeNotifier {
     final String q = query.trim().toLowerCase();
     final List<Post> result = <Post>[
       for (final Post post in _posts)
-        if (q.isEmpty || _postMatches(post, q)) post,
+        if (canSeePost(post) && (q.isEmpty || _postMatches(post, q))) post,
     ];
     _sortPosts(result, PostSort.newest);
     return result;
@@ -1228,10 +1378,59 @@ class AppState extends ChangeNotifier {
         author.toLowerCase().contains(q);
   }
 
+  // ------------------------------------------------------------ trending
+
+  /// How long a post can count as trending.
+  static const Duration trendingWindow = Duration(days: 7);
+
+  /// How much attention a post got: its score plus two points for every
+  /// comment, because a discussion says more than a quick vote.
+  int engagement(Post post) => post.score + 2 * commentCount(post.id);
+
+  /// Ranking for the Hot sort: [engagement] that loses weight as the post
+  /// gets older, so a busy new post beats an old one with more votes
+  /// (similar to Hacker News).
+  double hotness(Post post, {DateTime? now}) {
+    final double hours =
+        (now ?? DateTime.now()).difference(post.createdAt).inMinutes / 60;
+    final double age = hours < 0 ? 0 : hours;
+    return engagement(post) / pow(age + 2, 1.5);
+  }
+
+  /// The posts people are talking about this week: posts from the last
+  /// [trendingWindow] that the user can see, with some votes or comments,
+  /// the most engaging first. At most [limit] posts.
+  List<Post> trendingPosts({int limit = 5, DateTime? now}) {
+    final DateTime since = (now ?? DateTime.now()).subtract(trendingWindow);
+    final List<Post> result = <Post>[
+      for (final Post post in _posts)
+        if (canSeePost(post) &&
+            post.createdAt.isAfter(since) &&
+            engagement(post) > 0)
+          post,
+    ];
+    result.sort((Post a, Post b) {
+      final int byEngagement = engagement(b).compareTo(engagement(a));
+      return byEngagement != 0
+          ? byEngagement
+          : b.createdAt.compareTo(a.createdAt);
+    });
+    return result.take(limit).toList();
+  }
+
   void _sortPosts(List<Post> list, PostSort sort) {
     switch (sort) {
       case PostSort.newest:
         list.sort((Post a, Post b) => b.createdAt.compareTo(a.createdAt));
+      case PostSort.hot:
+        final DateTime now = DateTime.now();
+        final Map<String, double> heat = <String, double>{
+          for (final Post post in list) post.id: hotness(post, now: now),
+        };
+        list.sort((Post a, Post b) {
+          final int byHeat = heat[b.id]!.compareTo(heat[a.id]!);
+          return byHeat != 0 ? byHeat : b.createdAt.compareTo(a.createdAt);
+        });
       case PostSort.voteCount:
         list.sort((Post a, Post b) {
           final int byScore = b.score.compareTo(a.score);
