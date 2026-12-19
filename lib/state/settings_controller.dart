@@ -17,10 +17,9 @@ class SettingsController extends ChangeNotifier {
   static const String _snowKey = 'snow_enabled';
 
   /// Reads the saved settings. Falls back to the defaults when nothing was
-  /// saved yet or the storage cannot be read. Until the user decides, the
-  /// snow is on in the winter months. [now] is only passed by tests.
-  static Future<SettingsController> load({DateTime? now}) async {
-    final bool snowByDefault = isWinter(now ?? DateTime.now());
+  /// saved yet or the storage cannot be read. The snow stays off until the
+  /// user turns it on in Settings, so the app looks clean on first launch.
+  static Future<SettingsController> load() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final String? savedTheme = prefs.getString(_themeModeKey);
@@ -29,16 +28,11 @@ class SettingsController extends ChangeNotifier {
           (ThemeMode mode) => mode.name == savedTheme,
           orElse: () => ThemeMode.system,
         ),
-        snowEnabled: prefs.getBool(_snowKey) ?? snowByDefault,
+        snowEnabled: prefs.getBool(_snowKey) ?? false,
       );
     } catch (_) {
-      return SettingsController(snowEnabled: snowByDefault);
+      return SettingsController();
     }
-  }
-
-  /// December, January and February.
-  static bool isWinter(DateTime date) {
-    return date.month == DateTime.december || date.month <= DateTime.february;
   }
 
   ThemeMode _themeMode;
