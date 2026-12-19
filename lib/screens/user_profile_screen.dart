@@ -40,31 +40,40 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       body: SafeArea(
         child: ResponsiveCenter(
           child: ListView(
-            padding: AppSpacing.screen,
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
             children: <Widget>[
-              ProfileHeader(
-                user: user,
-                postCount: posts.length,
-                commentCount: comments.length,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              SegmentedControl<int>(
-                value: _tab,
-                onChanged: (int tab) => setState(() => _tab = tab),
-                options: const <SegmentOption<int>>[
-                  SegmentOption<int>(
-                    value: 0,
-                    label: 'Posts',
-                    icon: Icons.article_outlined,
-                  ),
-                  SegmentOption<int>(
-                    value: 1,
-                    label: 'Comments',
-                    icon: Icons.chat_bubble_outline_rounded,
-                  ),
-                ],
+              // Posts run edge to edge; everything else keeps the side margins.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Column(
+                  children: <Widget>[
+                    ProfileHeader(
+                      user: user,
+                      postCount: posts.length,
+                      commentCount: comments.length,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    SegmentedControl<int>(
+                      value: _tab,
+                      onChanged: (int tab) => setState(() => _tab = tab),
+                      options: const <SegmentOption<int>>[
+                        SegmentOption<int>(
+                          value: 0,
+                          label: 'Posts',
+                          icon: Icons.article_outlined,
+                        ),
+                        SegmentOption<int>(
+                          value: 1,
+                          label: 'Comments',
+                          icon: Icons.chat_bubble_outline_rounded,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
+              if (_tab != 1) const Divider(height: 1),
               if (_tab == 0) ...<Widget>[
                 if (posts.isEmpty)
                   EmptyState(
@@ -72,13 +81,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     message: '${user.handle} has not posted anything yet.',
                   ),
                 for (final Post post in posts)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: PostCard(
-                      key: ValueKey<String>(post.id),
-                      post: post,
-                      onTap: () => AppRoutes.openPost(context, post.id),
-                    ),
+                  PostCard(
+                    key: ValueKey<String>(post.id),
+                    post: post,
+                    onTap: () => AppRoutes.openPost(context, post.id),
                   ),
               ] else ...<Widget>[
                 if (comments.isEmpty)
@@ -88,7 +94,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ),
                 for (final Comment comment in comments)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                    ),
                     child: ProfileCommentCard(
                       key: ValueKey<String>(comment.id),
                       comment: comment,

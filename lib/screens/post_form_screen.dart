@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
-import '../data/sample_data.dart';
 import '../models/community.dart';
 import '../models/poll.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
+import '../services/image_service.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 import '../utils/validators.dart';
+import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/dialogs/confirmation_dialog.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/pill_tabs.dart';
 import '../widgets/poll_view.dart';
@@ -127,11 +130,23 @@ class _PostFormScreenState extends State<PostFormScreen> {
     });
   }
 
-  /// Step 2.2 has no image picker yet, so this attaches a sample photo.
-  void _attachSampleImage() {
-    final int postCount = AppStateScope.read(context).posts().length;
-    final List<String> images = SampleData.attachableImages;
-    setState(() => _imageUrl = images[postCount % images.length]);
+  bool _pickingImage = false;
+
+  /// Opens the phone's photos, like attaching a photo in a chat. The photo
+  /// is made smaller and saved inside the post.
+  Future<void> _pickImage() async {
+    if (_pickingImage) return;
+    final ImageService images = context.read<ImageService>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _pickingImage = true);
+    try {
+      final String? image = await images.pickImage();
+      if (image != null && mounted) setState(() => _imageUrl = image);
+    } on ImagePickException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -191,7 +206,35 @@ class _PostFormScreenState extends State<PostFormScreen> {
   @override
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
-    final List<Community> communities = state.postableCommunities;
+    // Only joined communities can get a post. An edited post keeps its own
+    // community in the list even if the user left it since.
+    final Community? current = widget.isEditing && _communityId != null
+        ? state.communityById(_communityId!)
+        : null;
+    final List<Community> communities = <Community>[
+      ...state.postableCommunities,
+      if (current != null && !current.isJoined) current,
+    ];
+    if (communities.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('New Post')),
+        body: Center(
+          child: EmptyState(
+            icon: Icons.groups_outlined,
+            message:
+                'Join a community first. You can only post in communities '
+                "you're a member of.",
+            actionLabel: 'Browse communities',
+            onAction: () {
+              state.selectTab(AppBottomNav.communitiesTab);
+              Navigator.of(
+                context,
+              ).popUntil(ModalRoute.withName(AppRoutes.main));
+            },
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.isEditing ? 'Edit Post' : 'New Post')),
@@ -263,8 +306,10 @@ class _PostFormScreenState extends State<PostFormScreen> {
                           Expanded(
                             child: _AttachButton(
                               icon: Icons.add_photo_alternate_outlined,
-                              label: 'Add image',
-                              onTap: _attachSampleImage,
+                              label: _pickingImage
+                                  ? 'Opening photos...'
+                                  : 'Add image',
+                              onTap: _pickImage,
                             ),
                           ),
                         if (_imageUrl == null && _canAddPoll)
@@ -309,10 +354,14 @@ class _CommunityField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    bool offered(String? id) =>
+        id != null && communities.any((Community c) => c.id == id);
     return FormField<String>(
-      initialValue: initialValue,
+      // A community the user cannot post in (e.g. one they did not join)
+      // is not pre-selected.
+      initialValue: offered(initialValue) ? initialValue : null,
       validator: (String? value) {
-        return value == null ? 'Please choose a community' : null;
+        return offered(value) ? null : 'Please choose a community';
       },
       builder: (FormFieldState<String> field) {
         return InputDecorator(
@@ -324,7 +373,9 @@ class _CommunityField extends StatelessWidget {
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: field.value,
+              // The selected community may have left the list (the user
+              // left it while the form was open).
+              value: offered(field.value) ? field.value : null,
               isExpanded: true,
               dropdownColor: context.palette.surface,
               style: context.text.body,

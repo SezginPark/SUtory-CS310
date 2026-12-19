@@ -8,6 +8,7 @@ import 'package:sutory/models/community.dart';
 import 'package:sutory/models/poll.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/models/post_tag.dart';
+import 'package:sutory/services/community_service.dart';
 import 'package:sutory/state/app_state.dart';
 import 'package:sutory/utils/formatters.dart';
 import 'package:sutory/utils/validators.dart';
@@ -594,21 +595,54 @@ void main() {
       expect(chess.isRequested, isFalse);
     });
 
-    test('members can leave like in any community', () {
-      state.toggleJoin('c_debate');
+    test('the only admin cannot leave', () async {
+      final String? error = await state.toggleJoin('c_debate');
+      expect(error, contains('only admin'));
+      expect(state.communityById('c_debate')!.isJoined, isTrue);
+    });
+
+    test('an admin who leaves gives up the role', () async {
+      state.setAdmin('c_debate', 'u_dormlord', admin: true);
+      expect(await state.toggleJoin('c_debate'), isNull);
       final Community debate = state.communityById('c_debate')!;
       expect(debate.isJoined, isFalse);
       expect(debate.isRequested, isFalse);
       expect(debate.canSeePosts, isFalse);
+      expect(debate.adminIds, <String>['u_dormlord']);
+      expect(state.isAdminOf('c_debate'), isFalse);
     });
 
-    test('only communities the user can see are offered for posts', () {
+    test('posts can only be written in joined communities', () {
       final List<String> ids = <String>[
         for (final Community c in state.postableCommunities) c.id,
       ];
       expect(ids, contains('c_debate'));
       expect(ids, isNot(contains('c_chess')));
-      expect(ids, contains('c_marketplace'));
+      expect(ids, isNot(contains('c_marketplace')));
+      expect(state.canPostIn('c_courses'), isTrue);
+      expect(state.canPostIn('c_marketplace'), isFalse);
+
+      state.toggleJoin('c_marketplace');
+      expect(state.canPostIn('c_marketplace'), isTrue);
+    });
+
+    test('posts of a private community are hidden from non-members', () {
+      final Post secret = state.addPost(
+        communityId: 'c_debate',
+        title: 'Members only',
+        content: 'Practice topics for Friday',
+      );
+      expect(state.homeFeed(scope: FeedScope.all), contains(secret));
+
+      // Hand the admin role over and leave: the post disappears everywhere.
+      state.setAdmin('c_debate', 'u_dormlord', admin: true);
+      state.toggleJoin('c_debate');
+      expect(state.canSeePost(secret), isFalse);
+      expect(state.homeFeed(scope: FeedScope.all), isNot(contains(secret)));
+      expect(state.searchPosts('Members only'), isEmpty);
+      expect(state.posts(communityId: 'c_debate'), isEmpty);
+      // The author still finds it on their own profile.
+      expect(state.myPosts, contains(secret));
     });
 
     test('admins see join requests and can accept or decline them', () {
@@ -751,6 +785,67 @@ void main() {
       expect(Formatters.monthShort(date), 'DEC');
       expect(Formatters.weekdayTime(date), 'Wed 18:30');
       expect(Formatters.weekdayTime(DateTime(2026, 12, 20, 9, 5)), 'Sun 09:05');
+    });
+  });
+
+  group('new communities', () {
+    test('the creator is the first member and admin', () async {
+      final Community created = await state.createCommunity(
+        name: ' Photography ',
+        description: 'Share your campus photos',
+        isPrivate: true,
+      );
+      expect(created.displayName, 'su/Photography');
+      expect(state.communityById(created.id), isNotNull);
+      expect(created.isJoined, isTrue);
+      expect(created.isPrivate, isTrue);
+      expect(created.memberCount, 1);
+      expect(state.isAdminOf(created.id), isTrue);
+      expect(state.canPostIn(created.id), isTrue);
+    });
+
+    test('a name that is taken is refused', () async {
+      expect(state.isCommunityNameTaken('courses'), isTrue);
+      await expectLater(
+        state.createCommunity(name: 'Courses', description: 'Again here'),
+        throwsA(isA<CommunityException>()),
+      );
+      expect(state.communities, hasLength(9));
+    });
+  });
+
+  group('trending', () {
+    test('only posts of the last week with votes or comments count', () {
+      final List<Post> hot = state.trendingPosts(now: now, limit: 50);
+      expect(hot, isNotEmpty);
+      for (final Post post in hot) {
+        expect(state.engagement(post), greaterThan(0));
+        expect(now.difference(post.createdAt).inDays, lessThan(7));
+      }
+      for (int i = 1; i < hot.length; i++) {
+        expect(
+          state.engagement(hot[i - 1]),
+          greaterThanOrEqualTo(state.engagement(hot[i])),
+        );
+      }
+      expect(state.trendingPosts(now: now, limit: 2), hasLength(2));
+      // A week later nothing is new any more.
+      final DateTime later = now.add(const Duration(days: 30));
+      expect(state.trendingPosts(now: later), isEmpty);
+    });
+
+    test('a fresh busy post is hotter than an old one with the same votes', () {
+      final Post post = state.posts().first;
+      final double fresh = state.hotness(post, now: post.createdAt);
+      final double old = state.hotness(
+        post,
+        now: post.createdAt.add(const Duration(days: 2)),
+      );
+      expect(fresh, greaterThan(old));
+    });
+
+    test('the Hot sort keeps every post', () {
+      expect(state.posts(sort: PostSort.hot), hasLength(13));
     });
   });
 }

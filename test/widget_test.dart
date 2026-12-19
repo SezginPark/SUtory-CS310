@@ -10,10 +10,13 @@ import 'package:sutory/screens/notification_settings_screen.dart';
 import 'package:sutory/screens/notifications_screen.dart';
 import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
+import 'package:sutory/state/app_state.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
+import 'package:sutory/widgets/community_tile.dart';
 import 'package:sutory/widgets/event_card.dart';
 import 'package:sutory/widgets/official_badge.dart';
+import 'package:sutory/widgets/pill_dropdown.dart';
 import 'package:sutory/widgets/pill_tabs.dart';
 import 'package:sutory/widgets/tag_chip.dart';
 import 'package:sutory/widgets/post_card.dart';
@@ -22,13 +25,21 @@ import 'package:sutory/widgets/segmented_control.dart';
 import 'package:sutory/widgets/snowfall.dart';
 
 import 'fakes/fake_auth.dart';
+import 'fakes/fake_community.dart';
+import 'fakes/fake_image_service.dart';
 
 /// The app with fake login services, so tests run without Firebase. The
 /// account used by [logIn] already has a profile named night_owl, like the
 /// placeholder user in the sample data.
-SutoryApp testApp({SettingsController? settings}) {
+SutoryApp testApp({
+  SettingsController? settings,
+  FakeCommunityService? communityService,
+  FakeImageService? imageService,
+}) {
   return SutoryApp(
     settings: settings,
+    communityService: communityService,
+    imageService: imageService ?? FakeImageService(),
     authService: FakeAuthService(),
     userService: FakeUserService(<AppUser>[
       AppUser(
@@ -45,11 +56,15 @@ SutoryApp testApp({SettingsController? settings}) {
 Future<void> pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
+  FakeCommunityService? communityService,
+  FakeImageService? imageService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(testApp());
+  await tester.pumpWidget(
+    testApp(communityService: communityService, imageService: imageService),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -110,6 +125,10 @@ Future<void> logIn(WidgetTester tester) async {
 /// Switches the Home Feed from the user's communities to all communities,
 /// so posts from communities the user has not joined are shown too.
 Future<void> showAllCommunities(WidgetTester tester) async {
+  // The greeting and "Hot this week" sit above the filter bar, so on a
+  // small screen it has to be scrolled into view first.
+  await tester.ensureVisible(find.byTooltip('Feed options'));
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Feed options'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('All communities').last);
@@ -152,9 +171,13 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
 /// see whether a second tap follows (double tap upvotes), so the test waits
 /// for that too.
 Future<void> openPost(WidgetTester tester, String title) async {
-  await tester.ensureVisible(find.text(title));
+  // The title may also be in "Hot this week"; use the post card.
+  final Finder card = find
+      .descendant(of: find.byType(PostCard), matching: find.text(title))
+      .first;
+  await tester.ensureVisible(card);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(title));
+  await tester.tap(card);
   await tester.pump(kDoubleTapTimeout);
   await tester.pumpAndSettle();
 }
@@ -168,6 +191,29 @@ Future<void> tapName(
 }) async {
   final FinderBase<TextRangeContext> ranges = find.textRange.ofSubstring(name);
   await tester.tapOnText(last ? ranges.last : ranges.first);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the "⋯" menu of a post (the first one, or the one in [card]) and
+/// taps [action] in it, e.g. Pin, Edit, Delete or Report.
+Future<void> postMenu(
+  WidgetTester tester,
+  String action, {
+  Finder? card,
+}) async {
+  final Finder button = card == null
+      ? find.byTooltip('More options').first
+      : find.descendant(of: card, matching: find.byTooltip('More options'));
+  await tapVisible(tester, button);
+  await tester.tap(find.text(action).last);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the post form from Create in the bottom bar.
+Future<void> openCreatePostForm(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Create'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Post').last);
   await tester.pumpAndSettle();
 }
 
@@ -372,15 +418,13 @@ void main() {
       findsOneWidget,
     );
 
+    await postMenu(tester, 'Unpin', card: welcome);
+    expect(find.text('Pinned by admins'), findsNothing);
     await tapVisible(
       tester,
-      find.descendant(of: welcome, matching: find.text('Unpin')),
+      find.descendant(of: welcome, matching: find.byTooltip('More options')),
     );
-    expect(find.text('Pinned by admins'), findsNothing);
-    expect(
-      find.descendant(of: welcome, matching: find.text('Pin')),
-      findsOneWidget,
-    );
+    expect(find.text('Pin'), findsOneWidget);
   });
 
   testWidgets('official clubs list their events', (WidgetTester tester) async {
@@ -455,11 +499,17 @@ void main() {
     await scrollTo(tester, find.text('su/Film Club'));
     await tester.tap(find.text('su/Film Club'));
     await tester.pumpAndSettle();
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    // Not a member yet, so a hint asks to join.
+    expect(
+      find.text('Join this community to write posts here.'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('Join').first);
+    expect(find.text('Join this community to write posts here.'), findsNothing);
 
     await tapVisible(tester, clubTab('Events'));
     expect(find.text('Sci-fi movie night'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byTooltip('New event'), findsNothing);
   });
 
   testWidgets('bottom navigation switches between the three tabs', (
@@ -612,8 +662,7 @@ void main() {
     await pumpApp(tester);
     await logIn(tester);
 
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
+    await openCreatePostForm(tester);
     expect(find.text('New Post'), findsOneWidget);
 
     await tapVisible(tester, find.text('Post'));
@@ -655,11 +704,10 @@ void main() {
   ) async {
     await pumpApp(tester);
     await logIn(tester);
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
+    await openCreatePostForm(tester);
 
     await tapVisible(tester, find.text('Choose a community'));
-    await tester.tap(find.text('su/Events').last);
+    await tester.tap(find.text('su/Dorms').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).at(0),
@@ -693,6 +741,84 @@ void main() {
     expect(find.text('Movie night this week?'), findsOneWidget);
     expect(find.text('Saturday'), findsOneWidget);
     expect(find.text('0 votes'), findsOneWidget);
+  });
+
+  testWidgets('home shows a greeting and the joined communities', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    expect(find.textContaining('Good '), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
+    // Joined communities are in the row, others are not.
+    expect(find.byTooltip('su/Dorms'), findsOneWidget);
+    expect(find.byTooltip('su/Marketplace'), findsNothing);
+
+    await tester.tap(find.byTooltip('su/Dorms'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+  });
+
+  testWidgets('a student creates a community and becomes its admin', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+    await tester.tap(find.byIcon(Icons.groups_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New community'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Community'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Create community'));
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Description is required'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'courses');
+    await tester.pumpAndSettle();
+    expect(find.text('This name is already taken'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Photography');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Share your best campus photos',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('su/Photography'), findsOneWidget);
+    await tapVisible(tester, find.text('Create community'));
+    expect(find.text('Community created'), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommunityScreen), findsOneWidget);
+    expect(find.text("You're an admin"), findsOneWidget);
+    // Members can post right away: Create opens the form with the new
+    // community already chosen.
+    await openCreatePostForm(tester);
+    expect(find.text('New Post'), findsOneWidget);
+    expect(find.text('su/Photography'), findsOneWidget);
+  });
+
+  testWidgets('See all in Hot this week sorts the feed by Hot', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    expect(find.text('Hot this week'), findsOneWidget);
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Sort options'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(PillDropdown<PostSort>),
+        matching: find.textContaining('Hot'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('feed can be filtered by tag', (WidgetTester tester) async {
@@ -752,14 +878,18 @@ void main() {
       findsNothing,
     );
 
-    await tapVisible(tester, find.text('Mark sold'));
+    await postMenu(tester, 'Mark sold', card: textbook);
     expect(
       find.descendant(of: textbook, matching: find.text('Sold')),
       findsOneWidget,
     );
 
-    await tapVisible(tester, find.text('Reopen'));
+    await postMenu(tester, 'Reopen', card: textbook);
     expect(find.text('Sold'), findsNothing);
+    await tapVisible(
+      tester,
+      find.descendant(of: textbook, matching: find.byTooltip('More options')),
+    );
     expect(find.text('Mark sold'), findsOneWidget);
   });
 
@@ -849,10 +979,51 @@ void main() {
     expect(find.text('@night_owl'), findsOneWidget);
   });
 
-  testWidgets('a post can be shared or its link copied', (
+  testWidgets('Share opens the phone share menu, Copy link is in the menu', (
     WidgetTester tester,
   ) async {
     final List<String> shared = mockShareMenu(tester);
+    final List<String> copied = mockClipboard(tester);
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder card = find.widgetWithText(PostCard, 'Best CS310 resources?');
+    final Finder share = find.descendant(
+      of: card,
+      matching: find.byTooltip('Share'),
+    );
+    await tester.ensureVisible(share);
+    await tester.pumpAndSettle();
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    // One tap goes straight to the phone's menu with the installed apps.
+    expect(shared, <String>[
+      '"Best CS310 resources?" in su/Courses on SUtory\n'
+          'https://sutory.app/p/p_resources',
+    ]);
+
+    await postMenu(tester, 'Copy link', card: card);
+    expect(copied, <String>['https://sutory.app/p/p_resources']);
+    expect(find.text('Link copied'), findsOneWidget);
+  });
+
+  testWidgets('without a share menu the link is copied instead', (
+    WidgetTester tester,
+  ) async {
+    // The phone refuses to open its share menu.
+    const MethodChannel channel = MethodChannel(
+      'dev.fluttercommunity.plus/share',
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (MethodCall call) async => throw PlatformException(code: 'unavailable'),
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
     final List<String> copied = mockClipboard(tester);
     await pumpApp(tester);
     await logIn(tester);
@@ -861,32 +1032,15 @@ void main() {
       of: find.widgetWithText(PostCard, 'Best CS310 resources?'),
       matching: find.byTooltip('Share'),
     );
-    await tester.tap(share);
-    await tester.pumpAndSettle();
-    expect(find.text('Share post'), findsOneWidget);
-    expect(find.text('https://sutory.app/p/p_resources'), findsOneWidget);
-
-    await tester.tap(find.text('Copy link'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, share);
     expect(copied, <String>['https://sutory.app/p/p_resources']);
-    expect(find.text('Link copied'), findsOneWidget);
-    expect(find.text('Share post'), findsNothing);
-
-    await tester.tap(share);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Share via…'));
-    await tester.pumpAndSettle();
-    expect(shared, <String>[
-      '"Best CS310 resources?" in su/Courses on SUtory\n'
-          'https://sutory.app/p/p_resources',
-    ]);
+    expect(find.textContaining('the link was copied'), findsOneWidget);
   });
 
   testWidgets('community pages share an invite link', (
     WidgetTester tester,
   ) async {
     final List<String> shared = mockShareMenu(tester);
-    final List<String> copied = mockClipboard(tester);
     await pumpApp(tester);
     await logIn(tester);
     await tester.tap(find.byIcon(Icons.groups_outlined));
@@ -896,16 +1050,8 @@ void main() {
 
     await tester.tap(find.text('Invite'));
     await tester.pumpAndSettle();
-    expect(find.text('Invite to su/Courses'), findsOneWidget);
-    await tester.tap(find.text('Copy link'));
-    await tester.pumpAndSettle();
-    expect(copied, <String>['https://sutory.app/join/c_courses']);
-
-    await tester.tap(find.text('Invite'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Share via…'));
-    await tester.pumpAndSettle();
     expect(shared.single, startsWith('Join su/Courses on SUtory'));
+    expect(shared.single, endsWith('https://sutory.app/join/c_courses'));
   });
 
   testWidgets('pasting an invite link joins the community', (
@@ -986,7 +1132,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Private community'), findsOneWidget);
     expect(find.textContaining('This community is private'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
 
     await tester.tap(find.text('Request'));
     await tester.pumpAndSettle();
@@ -1087,6 +1232,7 @@ void main() {
       PostCard,
       'Free concert tonight?',
     );
+    await scrollTo(tester, concert);
     await tester.tap(
       find.descendant(of: concert, matching: find.byTooltip('Save')),
     );
@@ -1255,7 +1401,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selling my CS201 textbook'), findsOneWidget);
-    await tapVisible(tester, find.text('Delete').first);
+    await postMenu(tester, 'Delete');
     expect(find.text('Delete post?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
@@ -1270,7 +1416,7 @@ void main() {
     await pumpApp(tester);
     await logIn(tester);
 
-    await tapVisible(tester, find.text('Report').first);
+    await postMenu(tester, 'Report');
     expect(find.text('Report post'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Report'));
@@ -1313,7 +1459,7 @@ void main() {
 
       // Home Feed -> Post Detail -> Report dialog -> comments.
       await openPost(tester, 'Anyone selling a used calculator?');
-      await tapVisible(tester, find.text('Report').first);
+      await postMenu(tester, 'Report');
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
@@ -1331,8 +1477,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Create Post form with validation errors.
-      await tester.tap(find.byType(FloatingActionButton));
-      await tester.pumpAndSettle();
+      await openCreatePostForm(tester);
       await tapVisible(tester, find.text('Post'));
       await tapVisible(tester, find.text('Add image'));
       await tapVisible(tester, find.text('Add poll'));
@@ -1364,7 +1509,10 @@ void main() {
       await tester.tap(find.text('su/Courses'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Course questions and discussions · 1.2k members'),
+        find.descendant(
+          of: find.byType(CommunityScreen),
+          matching: find.text('Course questions and discussions'),
+        ),
         findsOneWidget,
       );
       await tester.pageBack();
@@ -1425,7 +1573,7 @@ void main() {
       await tapVisible(tester, profileTab('Comments'));
       await tapVisible(tester, profileTab('Saved'));
       await tapVisible(tester, profileTab('Posts'));
-      await tapVisible(tester, find.text('Delete').first);
+      await postMenu(tester, 'Delete');
       expect(find.text('Delete post?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -1439,4 +1587,153 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  group('communities from the database', () {
+    Finder tileOf(String name) => find.widgetWithText(CommunityTile, name);
+    Finder inTile(String name, Finder finder) =>
+        find.descendant(of: tileOf(name), matching: finder);
+
+    Future<void> openCommunities(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.groups_outlined));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the first login fills an empty database', (
+      WidgetTester tester,
+    ) async {
+      final FakeCommunityService service = FakeCommunityService();
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      expect(service.seedCount, 1);
+      expect(service.docs.keys, contains('c_courses'));
+      expect(find.text('su/Courses'), findsOneWidget);
+    });
+
+    testWidgets('Join is saved for the user and updates the member count', (
+      WidgetTester tester,
+    ) async {
+      final FakeCommunityService service = FakeCommunityService();
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      final String uid = fakeUid('student@sabanciuniv.edu');
+      await tester.tap(inTile('su/Events', find.text('Join')));
+      await tester.pumpAndSettle();
+
+      expect(service.membersOf('c_events'), contains(uid));
+      expect(inTile('su/Events', find.text('Joined')), findsOneWidget);
+      expect(
+        inTile('su/Events', find.textContaining('911 members')),
+        findsOneWidget,
+      );
+
+      // Leave again.
+      await tester.tap(inTile('su/Events', find.text('Joined')));
+      await tester.pumpAndSettle();
+      expect(service.membersOf('c_events'), isNot(contains(uid)));
+      expect(
+        inTile('su/Events', find.textContaining('910 members')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failed Join is undone and explained', (
+      WidgetTester tester,
+    ) async {
+      final FakeCommunityService service = FakeCommunityService();
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      service.failNextWrite = 'No connection. Check your internet.';
+      await tester.tap(inTile('su/Events', find.text('Join')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No connection. Check your internet.'), findsOneWidget);
+      expect(inTile('su/Events', find.text('Join')), findsOneWidget);
+      expect(
+        service.membersOf('c_events'),
+        isNot(contains(fakeUid('student@sabanciuniv.edu'))),
+      );
+    });
+
+    testWidgets('a loading error shows Try again', (WidgetTester tester) async {
+      final FakeCommunityService service = FakeCommunityService()
+        ..failLoading = 'No connection. Check your internet.';
+      await pumpApp(tester, communityService: service);
+      await logIn(tester);
+      await openCommunities(tester);
+
+      expect(find.text('No connection. Check your internet.'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+
+      service.failLoading = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('su/Courses'), findsOneWidget);
+    });
+  });
+
+  group('photos in posts', () {
+    Future<void> openCreatePost(WidgetTester tester) =>
+        openCreatePostForm(tester);
+
+    testWidgets('Add image attaches the photo chosen on the phone', (
+      WidgetTester tester,
+    ) async {
+      final FakeImageService images = FakeImageService();
+      await pumpApp(tester, imageService: images);
+      await logIn(tester);
+      await openCreatePost(tester);
+
+      await tapVisible(tester, find.text('Add image'));
+      expect(images.picks, 1);
+      expect(find.text('Remove image'), findsOneWidget);
+      expect(find.text('Add image'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (Widget widget) => widget is Image && widget.image is MemoryImage,
+        ),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('Remove image'));
+      expect(find.text('Add image'), findsOneWidget);
+    });
+
+    testWidgets('closing the photo picker attaches nothing', (
+      WidgetTester tester,
+    ) async {
+      final FakeImageService images = FakeImageService()..cancel = true;
+      await pumpApp(tester, imageService: images);
+      await logIn(tester);
+      await openCreatePost(tester);
+
+      await tapVisible(tester, find.text('Add image'));
+      expect(images.picks, 1);
+      expect(find.text('Remove image'), findsNothing);
+      expect(find.text('Add image'), findsOneWidget);
+    });
+
+    testWidgets('a photo that cannot be used is explained', (
+      WidgetTester tester,
+    ) async {
+      final FakeImageService images = FakeImageService()
+        ..failWith = 'This photo is too large. Please choose a smaller one.';
+      await pumpApp(tester, imageService: images);
+      await logIn(tester);
+      await openCreatePost(tester);
+
+      await tapVisible(tester, find.text('Add image'));
+      expect(
+        find.text('This photo is too large. Please choose a smaller one.'),
+        findsOneWidget,
+      );
+      expect(find.text('Remove image'), findsNothing);
+    });
+  });
 }

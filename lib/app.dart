@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 
 import 'app_routes.dart';
 import 'services/auth_service.dart';
+import 'services/community_service.dart';
+import 'services/image_service.dart';
 import 'services/post_service.dart';
 import 'services/push_service.dart';
 import 'services/user_service.dart';
@@ -24,6 +27,8 @@ class SutoryApp extends StatefulWidget {
     this.authService,
     this.userService,
     this.postService,
+    this.communityService,
+    this.imageService,
   });
 
   /// Settings loaded in `main`. Tests leave it out and get the defaults.
@@ -39,6 +44,14 @@ class SutoryApp extends StatefulWidget {
   /// they keep running on the sample data.
   final PostService? postService;
 
+  /// Where communities and their members are saved. Like [postService],
+  /// tests with a fake [authService] get none unless they pass one.
+  final CommunityService? communityService;
+
+  /// Picks photos for posts. The app opens the phone's gallery; tests pass
+  /// a fake.
+  final ImageService? imageService;
+
   @override
   State<SutoryApp> createState() => _SutoryAppState();
 }
@@ -51,7 +64,13 @@ class _SutoryAppState extends State<SutoryApp> {
   late final AppState _appState = AppState(
     postService:
         widget.postService ?? (_usesFirebase ? FirestorePostService() : null),
+    communityService:
+        widget.communityService ??
+        (_usesFirebase ? FirestoreCommunityService() : null),
     pushService: _usesFirebase ? FirebasePushService() : null,
+    // Saved posts and "I'm going" are kept in the user's document. Tests
+    // with a fake login keep them in memory.
+    userService: _usesFirebase ? _userService : null,
     loadUser: _userService.getUser,
   );
   late final AuthController _auth = AuthController(
@@ -60,6 +79,8 @@ class _SutoryAppState extends State<SutoryApp> {
   );
   late final SettingsController _settings =
       widget.settings ?? SettingsController();
+  late final ImageService _imageService =
+      widget.imageService ?? PhoneImageService();
 
   @override
   void dispose() {
@@ -71,8 +92,11 @@ class _SutoryAppState extends State<SutoryApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<AuthController>.value(
-      value: _auth,
+    return MultiProvider(
+      providers: <SingleChildWidget>[
+        ChangeNotifierProvider<AuthController>.value(value: _auth),
+        Provider<ImageService>.value(value: _imageService),
+      ],
       child: SettingsScope(
         notifier: _settings,
         child: AppStateScope(
