@@ -24,6 +24,7 @@ import 'package:sutory/widgets/snowfall.dart';
 
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_community.dart';
+import 'fakes/fake_image_service.dart';
 
 /// The app with fake login services, so tests run without Firebase. The
 /// account used by [logIn] already has a profile named night_owl, like the
@@ -31,10 +32,12 @@ import 'fakes/fake_community.dart';
 SutoryApp testApp({
   SettingsController? settings,
   FakeCommunityService? communityService,
+  FakeImageService? imageService,
 }) {
   return SutoryApp(
     settings: settings,
     communityService: communityService,
+    imageService: imageService ?? FakeImageService(),
     authService: FakeAuthService(),
     userService: FakeUserService(<AppUser>[
       AppUser(
@@ -52,11 +55,14 @@ Future<void> pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   FakeCommunityService? communityService,
+  FakeImageService? imageService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(testApp(communityService: communityService));
+  await tester.pumpWidget(
+    testApp(communityService: communityService, imageService: imageService),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -1534,6 +1540,67 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Try again'), findsNothing);
       expect(find.text('su/Courses'), findsOneWidget);
+    });
+  });
+
+  group('photos in posts', () {
+    Future<void> openCreatePost(WidgetTester tester) async {
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Add image attaches the photo chosen on the phone', (
+      WidgetTester tester,
+    ) async {
+      final FakeImageService images = FakeImageService();
+      await pumpApp(tester, imageService: images);
+      await logIn(tester);
+      await openCreatePost(tester);
+
+      await tapVisible(tester, find.text('Add image'));
+      expect(images.picks, 1);
+      expect(find.text('Remove image'), findsOneWidget);
+      expect(find.text('Add image'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (Widget widget) => widget is Image && widget.image is MemoryImage,
+        ),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('Remove image'));
+      expect(find.text('Add image'), findsOneWidget);
+    });
+
+    testWidgets('closing the photo picker attaches nothing', (
+      WidgetTester tester,
+    ) async {
+      final FakeImageService images = FakeImageService()..cancel = true;
+      await pumpApp(tester, imageService: images);
+      await logIn(tester);
+      await openCreatePost(tester);
+
+      await tapVisible(tester, find.text('Add image'));
+      expect(images.picks, 1);
+      expect(find.text('Remove image'), findsNothing);
+      expect(find.text('Add image'), findsOneWidget);
+    });
+
+    testWidgets('a photo that cannot be used is explained', (
+      WidgetTester tester,
+    ) async {
+      final FakeImageService images = FakeImageService()
+        ..failWith = 'This photo is too large. Please choose a smaller one.';
+      await pumpApp(tester, imageService: images);
+      await logIn(tester);
+      await openCreatePost(tester);
+
+      await tapVisible(tester, find.text('Add image'));
+      expect(
+        find.text('This photo is too large. Please choose a smaller one.'),
+        findsOneWidget,
+      );
+      expect(find.text('Remove image'), findsNothing);
     });
   });
 }

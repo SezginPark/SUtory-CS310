@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
+import '../utils/image_data.dart';
 
-/// An image loaded from a network URL, shown in a fixed 16:9 box.
+/// A post's image in a fixed 16:9 box: either a photo picked from the phone
+/// and saved inside the post (a data link, see [ImageData]) or a picture
+/// loaded from the web.
 ///
 /// While the image loads a spinner is shown, and if it cannot be loaded
 /// (no internet, broken link) a placeholder takes its place, so the layout
@@ -19,38 +24,68 @@ class PostImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: AspectRatio(
         aspectRatio: 16 / 9,
-        child: Image.network(
-          url,
-          fit: BoxFit.cover,
-          semanticLabel: 'Post image',
-          loadingBuilder:
-              (BuildContext context, Widget child, ImageChunkEvent? progress) {
-                if (progress == null) return child;
-                return const _ImagePlaceholder(
-                  child: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                );
-              },
-          errorBuilder:
-              (BuildContext context, Object error, StackTrace? stack) {
-                return _ImagePlaceholder(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        Icons.broken_image_outlined,
-                        color: context.palette.textSecondary,
-                      ),
-                      SizedBox(height: AppSpacing.xs),
-                      Text('Image unavailable', style: context.text.meta),
-                    ],
-                  ),
-                );
-              },
-        ),
+        child: ImageData.isDataLink(url)
+            ? _memoryImage(context)
+            : Image.network(
+                url,
+                fit: BoxFit.cover,
+                semanticLabel: 'Post image',
+                loadingBuilder:
+                    (
+                      BuildContext context,
+                      Widget child,
+                      ImageChunkEvent? progress,
+                    ) {
+                      if (progress == null) return child;
+                      return const _ImagePlaceholder(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      );
+                    },
+                errorBuilder:
+                    (BuildContext context, Object error, StackTrace? stack) {
+                      return const _BrokenImage();
+                    },
+              ),
+      ),
+    );
+  }
+
+  Widget _memoryImage(BuildContext context) {
+    final Uint8List? bytes = ImageData.decode(url);
+    if (bytes == null) return const _BrokenImage();
+    return Image.memory(
+      bytes,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      semanticLabel: 'Post image',
+      errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
+        return const _BrokenImage();
+      },
+    );
+  }
+}
+
+/// Shown when a picked photo cannot be shown.
+class _BrokenImage extends StatelessWidget {
+  const _BrokenImage();
+
+  @override
+  Widget build(BuildContext context) {
+    return _ImagePlaceholder(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            Icons.broken_image_outlined,
+            color: context.palette.textSecondary,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text('Image unavailable', style: context.text.meta),
+        ],
       ),
     );
   }

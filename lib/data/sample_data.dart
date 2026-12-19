@@ -17,12 +17,6 @@ class SampleData {
 
   /// Images that "+ Add image" attaches in the Create / Edit Post form.
   /// A real image picker comes with the backend in Step 3.
-  static const List<String> attachableImages = <String>[
-    'https://picsum.photos/seed/sutory-campus/800/450',
-    'https://picsum.photos/seed/sutory-library/800/450',
-    'https://picsum.photos/seed/sutory-desk/800/450',
-  ];
-
   static List<AppUser> users() {
     return <AppUser>[
       AppUser(

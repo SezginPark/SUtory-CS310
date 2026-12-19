@@ -68,7 +68,7 @@ The app uses the Firebase project `sutory-cs310`:
 - **Cloud Firestore** for the data:
   - `users/{uid}`: profile (username, email, join date, karma) and the phone's push notification token.
   - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. If the database is empty, the app adds the starting communities the first time someone logs in, and that user becomes the admin of the sample clubs.
-  - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id.
+  - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id. A photo added to a post is made smaller on the phone and saved inside the post, so no paid Firebase Storage is needed.
   - `notifications/{id}`: notifications for comments, replies and upvotes.
 - **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.
 
