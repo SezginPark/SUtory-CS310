@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
+import '../models/chat.dart';
 import '../models/community.dart';
+import '../services/chat_service.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
@@ -141,6 +144,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           actions: <Widget>[
+            if (!_isSearching) _MessagesButton(userId: state.currentUser.id),
             if (!_isSearching)
               _NotificationBell(
                 unread: state.unreadNotificationCount,
@@ -203,6 +207,65 @@ class _NotificationBell extends StatelessWidget {
         textColor: Colors.white,
         child: const Icon(Icons.notifications_none_rounded),
       ),
+    );
+  }
+}
+
+/// The chat icon in the app bar, with a dot when a chat has a message the
+/// user has not read.
+class _MessagesButton extends StatefulWidget {
+  const _MessagesButton({required this.userId});
+
+  final String userId;
+
+  @override
+  State<_MessagesButton> createState() => _MessagesButtonState();
+}
+
+class _MessagesButtonState extends State<_MessagesButton> {
+  Stream<List<Conversation>>? _chats;
+  String? _watching;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _watch();
+  }
+
+  @override
+  void didUpdateWidget(_MessagesButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _watch();
+  }
+
+  /// Watches the chats again only when another user logs in.
+  void _watch() {
+    if (_watching == widget.userId) return;
+    _watching = widget.userId;
+    _chats = context.read<ChatService>().watchConversations(widget.userId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Conversation>>(
+      stream: _chats,
+      builder:
+          (BuildContext context, AsyncSnapshot<List<Conversation>> snapshot) {
+            final int unread = (snapshot.data ?? const <Conversation>[])
+                .where((Conversation chat) => chat.isUnreadFor(widget.userId))
+                .length;
+            return IconButton(
+              tooltip: 'Messages',
+              onPressed: () => AppRoutes.openMessages(context),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 9 ? '9+' : '$unread'),
+                backgroundColor: context.palette.error,
+                textColor: Colors.white,
+                child: const Icon(Icons.forum_outlined),
+              ),
+            );
+          },
     );
   }
 }

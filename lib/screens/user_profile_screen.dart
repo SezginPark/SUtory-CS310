@@ -52,6 +52,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       postCount: posts.length,
                       commentCount: comments.length,
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (user.id != state.currentUser.id)
+                      Center(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: () => AppRoutes.openChat(context, user.id),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                          label: const Text('Message'),
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.lg),
                     SegmentedControl<int>(
                       value: _tab,

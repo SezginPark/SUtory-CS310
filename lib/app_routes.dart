@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth_gate.dart';
+import 'screens/chat_screen.dart';
 import 'screens/community_form_screen.dart';
 import 'screens/community_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/members_screen.dart';
+import 'screens/messages_screen.dart';
 import 'screens/notification_settings_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/post_detail_screen.dart';
@@ -100,6 +102,25 @@ class AppRoutes {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
+  /// The chat icon in the app bar -> the user's private chats.
+  static Future<void> openMessages(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const MessagesScreen(),
+      ),
+    );
+  }
+
+  /// The private chat with [userId], from Messages or the Message button
+  /// on their profile.
+  static Future<void> openChat(BuildContext context, String userId) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ChatScreen(otherUserId: userId),
       ),
     );
   }

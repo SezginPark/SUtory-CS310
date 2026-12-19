@@ -336,6 +336,10 @@ class AppState extends ChangeNotifier {
     debugPrint('Firestore error: $error');
   }
 
+  /// Loads the profiles of these users if they are not known yet, e.g. the
+  /// people the user has chats with.
+  void loadUsers(Iterable<String> userIds) => _loadAuthors(userIds);
+
   /// Loads the profiles of authors that are not known yet, so their posts
   /// show the right username instead of "deleted_user".
   void _loadAuthors(Iterable<String> userIds) {
