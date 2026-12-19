@@ -2,7 +2,7 @@
     <!-- Needed on Android 13+ to show push notifications. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="sutory"
+        android:label="SUtory"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
