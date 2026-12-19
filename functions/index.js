@@ -35,6 +35,10 @@ exports.sendPushNotification = onDocumentCreated(
       const token = recipient.get("fcmToken");
       if (!token) return;
 
+      // The user turned this type off in Settings -> Notifications.
+      const muted = recipient.get("mutedNotifications") || [];
+      if (muted.includes(notification.type)) return;
+
       const name = actor.exists ? `@${actor.get("username")}` : "Someone";
       let body = `${name} ${ACTIONS[notification.type] || "sent you a notification"}`;
       if (notification.postId) {
@@ -46,9 +50,11 @@ exports.sendPushNotification = onDocumentCreated(
         await getMessaging().send({
           token,
           notification: {title: "SUtory", body},
+          // The app opens this post when the notification is tapped.
           data: {
             type: notification.type || "",
             postId: notification.postId || "",
+            notificationId: event.params.notificationId,
           },
         });
       } catch (error) {

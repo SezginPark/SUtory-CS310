@@ -178,14 +178,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Loads the posts the user saved and the events they are going to.
-  /// What was saved on this phone before login is dropped, because it
-  /// belonged to nobody; anything the user saves while the list loads is
-  /// kept.
+  /// Loads the posts the user saved, the events they are going to and the
+  /// notification types they turned off. What was set on this phone before
+  /// login is dropped, because it belonged to nobody; anything the user
+  /// changes while the lists load is kept.
   void _loadLibrary(String userId) {
     final UserService? service = _userService;
     if (service == null) return;
     _savedPostIds = <String>[];
+    _mutedNotificationTypes = <NotificationType>{};
     _events = <ClubEvent>[
       for (final ClubEvent event in _events) event.copyWith(isGoing: false),
     ];
@@ -203,6 +204,14 @@ class AppState extends ChangeNotifier {
           for (final ClubEvent event in _events)
             going.contains(event.id) ? event.copyWith(isGoing: true) : event,
         ];
+        // Names a newer version of the app may add are skipped.
+        final Map<String, NotificationType> types = NotificationType.values
+            .asNameMap();
+        _mutedNotificationTypes = <NotificationType>{
+          ..._mutedNotificationTypes,
+          for (final String name in library.mutedNotificationTypes)
+            if (types[name] case final NotificationType type) type,
+        };
         notifyListeners();
       } catch (error) {
         _onRemoteError(error);
@@ -1299,13 +1308,18 @@ class AppState extends ChangeNotifier {
 
   /// Turns one type of notification on or off. Turning a type off hides its
   /// notifications and removes them from the count on the bell; turning it
-  /// back on shows them again.
+  /// back on shows them again. After login the choice is saved with the
+  /// user, so it stays after a restart and no push is sent for that type.
   void setNotificationTypeEnabled(NotificationType type, bool enabled) {
     if (isNotificationTypeEnabled(type) == enabled) return;
     _mutedNotificationTypes = <NotificationType>{
       ..._mutedNotificationTypes.where((NotificationType t) => t != type),
       if (!enabled) type,
     };
+    _saveLibrary(
+      (UserService service, String uid) =>
+          service.setNotificationTypeMuted(uid, type.name, !enabled),
+    );
     notifyListeners();
   }
 

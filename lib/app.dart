@@ -67,7 +67,9 @@ class _SutoryAppState extends State<SutoryApp> {
     communityService:
         widget.communityService ??
         (_usesFirebase ? FirestoreCommunityService() : null),
-    pushService: _usesFirebase ? FirebasePushService() : null,
+    pushService: _usesFirebase
+        ? FirebasePushService(onOpen: _openFromPush)
+        : null,
     // Saved posts and "I'm going" are kept in the user's document. Tests
     // with a fake login keep them in memory.
     userService: _usesFirebase ? _userService : null,
@@ -81,6 +83,18 @@ class _SutoryAppState extends State<SutoryApp> {
       widget.settings ?? SettingsController();
   late final ImageService _imageService =
       widget.imageService ?? PhoneImageService();
+
+  /// Lets a tapped push notification open a screen from outside the
+  /// widget tree.
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  /// A tapped push notification opens its post and counts as read.
+  void _openFromPush(String postId, String? notificationId) {
+    if (notificationId != null) _appState.markNotificationRead(notificationId);
+    final BuildContext? context = _navigatorKey.currentContext;
+    if (context == null) return;
+    AppRoutes.openPost(context, postId);
+  }
 
   @override
   void dispose() {
@@ -106,6 +120,7 @@ class _SutoryAppState extends State<SutoryApp> {
             listenable: _settings,
             builder: (BuildContext context, Widget? child) {
               return MaterialApp(
+                navigatorKey: _navigatorKey,
                 title: 'SUtory',
                 debugShowCheckedModeBanner: false,
                 theme: AppTheme.light,
