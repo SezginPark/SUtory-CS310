@@ -10,6 +10,7 @@ import 'package:sutory/screens/notification_settings_screen.dart';
 import 'package:sutory/screens/notifications_screen.dart';
 import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
+import 'package:sutory/services/chat_service.dart';
 import 'package:sutory/state/app_state.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
@@ -35,10 +36,12 @@ SutoryApp testApp({
   SettingsController? settings,
   FakeCommunityService? communityService,
   FakeImageService? imageService,
+  ChatService? chatService,
 }) {
   return SutoryApp(
     settings: settings,
     communityService: communityService,
+    chatService: chatService,
     imageService: imageService ?? FakeImageService(),
     authService: FakeAuthService(),
     userService: FakeUserService(<AppUser>[
@@ -58,12 +61,17 @@ Future<void> pumpApp(
   Size size = const Size(390, 844),
   FakeCommunityService? communityService,
   FakeImageService? imageService,
+  ChatService? chatService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    testApp(communityService: communityService, imageService: imageService),
+    testApp(
+      communityService: communityService,
+      imageService: imageService,
+      chatService: chatService,
+    ),
   );
   await tester.pumpAndSettle();
 }
