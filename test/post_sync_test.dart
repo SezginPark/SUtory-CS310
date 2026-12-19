@@ -157,6 +157,14 @@ void main() {
   });
 
   group('notifications', () {
+    test('after login only the user\'s own notifications are shown', () async {
+      expect(state.notifications, isNotEmpty);
+      state.connectUser(me);
+      await settle();
+      expect(state.notifications, isEmpty);
+      expect(state.unreadNotificationCount, 0);
+    });
+
     test('a comment on someone else\'s post notifies its author', () async {
       await service.savePost(otherPost('fs_other'));
       state.connectUser(me);

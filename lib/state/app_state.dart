@@ -164,6 +164,10 @@ class AppState extends ChangeNotifier {
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
+    // The sample notifications are about the placeholder user. A real
+    // account sees only its own notifications, which come from Firestore.
+    _notifications = <AppNotification>[];
+    _remoteNotificationIds = <String>{};
     _postsSubscription = service
         .watchPosts(userId: profile.id)
         .listen(_onRemotePosts, onError: _onRemoteError);
