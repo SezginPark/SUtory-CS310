@@ -594,21 +594,54 @@ void main() {
       expect(chess.isRequested, isFalse);
     });
 
-    test('members can leave like in any community', () {
-      state.toggleJoin('c_debate');
+    test('the only admin cannot leave', () async {
+      final String? error = await state.toggleJoin('c_debate');
+      expect(error, contains('only admin'));
+      expect(state.communityById('c_debate')!.isJoined, isTrue);
+    });
+
+    test('an admin who leaves gives up the role', () async {
+      state.setAdmin('c_debate', 'u_dormlord', admin: true);
+      expect(await state.toggleJoin('c_debate'), isNull);
       final Community debate = state.communityById('c_debate')!;
       expect(debate.isJoined, isFalse);
       expect(debate.isRequested, isFalse);
       expect(debate.canSeePosts, isFalse);
+      expect(debate.adminIds, <String>['u_dormlord']);
+      expect(state.isAdminOf('c_debate'), isFalse);
     });
 
-    test('only communities the user can see are offered for posts', () {
+    test('posts can only be written in joined communities', () {
       final List<String> ids = <String>[
         for (final Community c in state.postableCommunities) c.id,
       ];
       expect(ids, contains('c_debate'));
       expect(ids, isNot(contains('c_chess')));
-      expect(ids, contains('c_marketplace'));
+      expect(ids, isNot(contains('c_marketplace')));
+      expect(state.canPostIn('c_courses'), isTrue);
+      expect(state.canPostIn('c_marketplace'), isFalse);
+
+      state.toggleJoin('c_marketplace');
+      expect(state.canPostIn('c_marketplace'), isTrue);
+    });
+
+    test('posts of a private community are hidden from non-members', () {
+      final Post secret = state.addPost(
+        communityId: 'c_debate',
+        title: 'Members only',
+        content: 'Practice topics for Friday',
+      );
+      expect(state.homeFeed(scope: FeedScope.all), contains(secret));
+
+      // Hand the admin role over and leave: the post disappears everywhere.
+      state.setAdmin('c_debate', 'u_dormlord', admin: true);
+      state.toggleJoin('c_debate');
+      expect(state.canSeePost(secret), isFalse);
+      expect(state.homeFeed(scope: FeedScope.all), isNot(contains(secret)));
+      expect(state.searchPosts('Members only'), isEmpty);
+      expect(state.posts(communityId: 'c_debate'), isEmpty);
+      // The author still finds it on their own profile.
+      expect(state.myPosts, contains(secret));
     });
 
     test('admins see join requests and can accept or decline them', () {
