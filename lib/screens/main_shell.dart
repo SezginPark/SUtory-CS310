@@ -193,14 +193,24 @@ class _MainShellState extends State<MainShell> {
             ],
           ),
         ),
-        floatingActionButton: index == AppBottomNav.homeTab && !_isSearching
-            ? FloatingActionButton(
-                heroTag: 'home-new-post',
-                tooltip: 'New post',
-                onPressed: _newPost,
-                child: const Icon(Icons.add_rounded),
-              )
-            : null,
+        floatingActionButton: _isSearching
+            ? null
+            : switch (index) {
+                AppBottomNav.homeTab => FloatingActionButton(
+                  heroTag: 'home-new-post',
+                  tooltip: 'New post',
+                  onPressed: _newPost,
+                  child: const Icon(Icons.add_rounded),
+                ),
+                AppBottomNav.communitiesTab => FloatingActionButton.extended(
+                  heroTag: 'new-community',
+                  tooltip: 'New community',
+                  onPressed: () => AppRoutes.openCommunityForm(context),
+                  icon: const Icon(Icons.group_add_outlined),
+                  label: const Text('New community'),
+                ),
+                _ => null,
+              },
         bottomNavigationBar: AppBottomNav(
           currentIndex: index,
           onTap: _onTabTapped,

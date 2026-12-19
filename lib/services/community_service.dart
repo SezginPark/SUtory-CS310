@@ -39,6 +39,17 @@ abstract class CommunityService {
   /// Firebase project starts with the same boards as the app. Returns
   /// whether anything was added.
   Future<bool> seedIfEmpty(List<Community> communities);
+
+  /// A new, unused id for a community, so it can be shown before it is
+  /// saved.
+  String newCommunityId();
+
+  /// Saves a community a user created. [creatorId] is its first member
+  /// and admin. New communities are listed after the existing ones.
+  Future<void> createCommunity(
+    Community community, {
+    required String creatorId,
+  });
 }
 
 /// [CommunityService] backed by Cloud Firestore.
@@ -113,6 +124,27 @@ class FirestoreCommunityService implements CommunityService {
       }
       await batch.commit();
       return true;
+    } catch (error) {
+      throw _wrap(error);
+    }
+  }
+
+  @override
+  String newCommunityId() => _communities.doc().id;
+
+  @override
+  Future<void> createCommunity(
+    Community community, {
+    required String creatorId,
+  }) async {
+    try {
+      await _communities.doc(community.id).set(<String, dynamic>{
+        ...community.toMap(userId: creatorId),
+        'createdBy': creatorId,
+        'createdAt': FieldValue.serverTimestamp(),
+        // After the starting communities (0, 1, 2, ...), oldest first.
+        'position': DateTime.now().millisecondsSinceEpoch,
+      });
     } catch (error) {
       throw _wrap(error);
     }

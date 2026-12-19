@@ -77,6 +77,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       for (final Community community in state.communities)
         if (community.isJoined) community,
     ];
+    final List<Post> trending = state.trendingPosts();
 
     // Everything above the posts. The posts are built lazily below them.
     final List<Widget> top = <Widget>[
@@ -92,6 +93,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             AppRoutes.openCommunity(context, community.id),
         onExplore: _browseCommunities,
       ),
+      if (trending.isNotEmpty)
+        _TrendingSection(
+          posts: trending,
+          onOpen: (Post post) => AppRoutes.openPost(context, post.id),
+          onSeeAll: () => setState(() {
+            _scope = FeedScope.all;
+            _sort = PostSort.hot;
+            _tag = null;
+          }),
+        ),
       FeedFilterBar(
         scope: _scope,
         onScopeChanged: (FeedScope scope) => setState(() => _scope = scope),
@@ -227,6 +238,172 @@ class _GreetingCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Hot this week": the posts with the most votes and comments in the last
+/// seven days, as small cards that scroll sideways. "See all" switches the
+/// feed below to all communities sorted by Hot.
+class _TrendingSection extends StatelessWidget {
+  const _TrendingSection({
+    required this.posts,
+    required this.onOpen,
+    required this.onSeeAll,
+  });
+
+  final List<Post> posts;
+  final ValueChanged<Post> onOpen;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.lg,
+            right: AppSpacing.sm,
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                Icons.local_fire_department_rounded,
+                color: p.upvote,
+                size: 20,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('Hot this week', style: context.text.sectionTitle),
+              ),
+              TextButton(onPressed: onSeeAll, child: const Text('See all')),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 132,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            itemCount: posts.length,
+            separatorBuilder: (BuildContext context, int index) =>
+                const SizedBox(width: AppSpacing.md),
+            itemBuilder: (BuildContext context, int index) {
+              return _TrendingCard(
+                key: ValueKey<String>('trending-${posts[index].id}'),
+                rank: index + 1,
+                post: posts[index],
+                onTap: () => onOpen(posts[index]),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One post in "Hot this week": its rank, community, title, score and
+/// number of comments.
+class _TrendingCard extends StatelessWidget {
+  const _TrendingCard({
+    super.key,
+    required this.rank,
+    required this.post,
+    required this.onTap,
+  });
+
+  final int rank;
+  final Post post;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppState state = AppStateScope.of(context);
+    final AppPalette p = context.palette;
+    final String community =
+        state.communityById(post.communityId)?.displayName ?? '';
+    return SizedBox(
+      width: 232,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.upvote.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Text(
+                        '#$rank',
+                        style: context.text.meta.copyWith(
+                          color: p.upvote,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        community,
+                        style: context.text.meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    post.title,
+                    style: context.text.cardTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    // Read out once; the feed below has the same title.
+                    semanticsLabel: 'Trending number $rank: ${post.title}',
+                  ),
+                ),
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.arrow_upward_rounded,
+                      size: 16,
+                      color: p.textSecondary,
+                    ),
+                    const SizedBox(width: 2),
+                    Text('${post.score}', style: context.text.meta),
+                    const SizedBox(width: AppSpacing.md),
+                    Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 15,
+                      color: p.textSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${state.commentCount(post.id)}',
+                      style: context.text.meta,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

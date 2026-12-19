@@ -8,6 +8,7 @@ import 'package:sutory/models/community.dart';
 import 'package:sutory/models/poll.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/models/post_tag.dart';
+import 'package:sutory/services/community_service.dart';
 import 'package:sutory/state/app_state.dart';
 import 'package:sutory/utils/formatters.dart';
 import 'package:sutory/utils/validators.dart';
@@ -784,6 +785,67 @@ void main() {
       expect(Formatters.monthShort(date), 'DEC');
       expect(Formatters.weekdayTime(date), 'Wed 18:30');
       expect(Formatters.weekdayTime(DateTime(2026, 12, 20, 9, 5)), 'Sun 09:05');
+    });
+  });
+
+  group('new communities', () {
+    test('the creator is the first member and admin', () async {
+      final Community created = await state.createCommunity(
+        name: ' Photography ',
+        description: 'Share your campus photos',
+        isPrivate: true,
+      );
+      expect(created.displayName, 'su/Photography');
+      expect(state.communityById(created.id), isNotNull);
+      expect(created.isJoined, isTrue);
+      expect(created.isPrivate, isTrue);
+      expect(created.memberCount, 1);
+      expect(state.isAdminOf(created.id), isTrue);
+      expect(state.canPostIn(created.id), isTrue);
+    });
+
+    test('a name that is taken is refused', () async {
+      expect(state.isCommunityNameTaken('courses'), isTrue);
+      await expectLater(
+        state.createCommunity(name: 'Courses', description: 'Again here'),
+        throwsA(isA<CommunityException>()),
+      );
+      expect(state.communities, hasLength(9));
+    });
+  });
+
+  group('trending', () {
+    test('only posts of the last week with votes or comments count', () {
+      final List<Post> hot = state.trendingPosts(now: now, limit: 50);
+      expect(hot, isNotEmpty);
+      for (final Post post in hot) {
+        expect(state.engagement(post), greaterThan(0));
+        expect(now.difference(post.createdAt).inDays, lessThan(7));
+      }
+      for (int i = 1; i < hot.length; i++) {
+        expect(
+          state.engagement(hot[i - 1]),
+          greaterThanOrEqualTo(state.engagement(hot[i])),
+        );
+      }
+      expect(state.trendingPosts(now: now, limit: 2), hasLength(2));
+      // A week later nothing is new any more.
+      final DateTime later = now.add(const Duration(days: 30));
+      expect(state.trendingPosts(now: later), isEmpty);
+    });
+
+    test('a fresh busy post is hotter than an old one with the same votes', () {
+      final Post post = state.posts().first;
+      final double fresh = state.hotness(post, now: post.createdAt);
+      final double old = state.hotness(
+        post,
+        now: post.createdAt.add(const Duration(days: 2)),
+      );
+      expect(fresh, greaterThan(old));
+    });
+
+    test('the Hot sort keeps every post', () {
+      expect(state.posts(sort: PostSort.hot), hasLength(13));
     });
   });
 }
