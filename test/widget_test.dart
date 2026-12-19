@@ -979,10 +979,51 @@ void main() {
     expect(find.text('@night_owl'), findsOneWidget);
   });
 
-  testWidgets('a post can be shared or its link copied', (
+  testWidgets('Share opens the phone share menu, Copy link is in the menu', (
     WidgetTester tester,
   ) async {
     final List<String> shared = mockShareMenu(tester);
+    final List<String> copied = mockClipboard(tester);
+    await pumpApp(tester);
+    await logIn(tester);
+
+    final Finder card = find.widgetWithText(PostCard, 'Best CS310 resources?');
+    final Finder share = find.descendant(
+      of: card,
+      matching: find.byTooltip('Share'),
+    );
+    await tester.ensureVisible(share);
+    await tester.pumpAndSettle();
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    // One tap goes straight to the phone's menu with the installed apps.
+    expect(shared, <String>[
+      '"Best CS310 resources?" in su/Courses on SUtory\n'
+          'https://sutory.app/p/p_resources',
+    ]);
+
+    await postMenu(tester, 'Copy link', card: card);
+    expect(copied, <String>['https://sutory.app/p/p_resources']);
+    expect(find.text('Link copied'), findsOneWidget);
+  });
+
+  testWidgets('without a share menu the link is copied instead', (
+    WidgetTester tester,
+  ) async {
+    // The phone refuses to open its share menu.
+    const MethodChannel channel = MethodChannel(
+      'dev.fluttercommunity.plus/share',
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (MethodCall call) async => throw PlatformException(code: 'unavailable'),
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
     final List<String> copied = mockClipboard(tester);
     await pumpApp(tester);
     await logIn(tester);
@@ -991,34 +1032,15 @@ void main() {
       of: find.widgetWithText(PostCard, 'Best CS310 resources?'),
       matching: find.byTooltip('Share'),
     );
-    await tester.ensureVisible(share);
-    await tester.pumpAndSettle();
-    await tester.tap(share);
-    await tester.pumpAndSettle();
-    expect(find.text('Share post'), findsOneWidget);
-    expect(find.text('https://sutory.app/p/p_resources'), findsOneWidget);
-
-    await tester.tap(find.text('Copy link'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, share);
     expect(copied, <String>['https://sutory.app/p/p_resources']);
-    expect(find.text('Link copied'), findsOneWidget);
-    expect(find.text('Share post'), findsNothing);
-
-    await tester.tap(share);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Share via…'));
-    await tester.pumpAndSettle();
-    expect(shared, <String>[
-      '"Best CS310 resources?" in su/Courses on SUtory\n'
-          'https://sutory.app/p/p_resources',
-    ]);
+    expect(find.textContaining('the link was copied'), findsOneWidget);
   });
 
   testWidgets('community pages share an invite link', (
     WidgetTester tester,
   ) async {
     final List<String> shared = mockShareMenu(tester);
-    final List<String> copied = mockClipboard(tester);
     await pumpApp(tester);
     await logIn(tester);
     await tester.tap(find.byIcon(Icons.groups_outlined));
@@ -1028,16 +1050,8 @@ void main() {
 
     await tester.tap(find.text('Invite'));
     await tester.pumpAndSettle();
-    expect(find.text('Invite to su/Courses'), findsOneWidget);
-    await tester.tap(find.text('Copy link'));
-    await tester.pumpAndSettle();
-    expect(copied, <String>['https://sutory.app/join/c_courses']);
-
-    await tester.tap(find.text('Invite'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Share via…'));
-    await tester.pumpAndSettle();
     expect(shared.single, startsWith('Join su/Courses on SUtory'));
+    expect(shared.single, endsWith('https://sutory.app/join/c_courses'));
   });
 
   testWidgets('pasting an invite link joins the community', (
