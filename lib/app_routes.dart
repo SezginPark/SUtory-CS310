@@ -4,6 +4,7 @@ import 'screens/auth_gate.dart';
 import 'screens/chat_screen.dart';
 import 'screens/community_form_screen.dart';
 import 'screens/community_screen.dart';
+import 'screens/edit_profile_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/members_screen.dart';
@@ -102,6 +103,15 @@ class AppRoutes {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
+  /// Profile tab -> Edit profile: photo and bio.
+  static Future<void> openEditProfile(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const EditProfileScreen(),
       ),
     );
   }

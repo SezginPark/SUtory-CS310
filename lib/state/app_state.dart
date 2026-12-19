@@ -449,6 +449,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saves the bio and profile photo from Edit profile. The profile shows
+  /// them at once; when signed in they are also saved in the user's
+  /// document so others see them.
+  Future<void> saveProfileDetails({
+    required String bio,
+    required String photo,
+  }) async {
+    _users = <AppUser>[
+      for (final AppUser user in _users)
+        if (user.id == currentUserId || user.id == SampleData.currentUserId)
+          user.copyWith(bio: bio, photo: photo)
+        else
+          user,
+    ];
+    notifyListeners();
+    final UserService? service = _userService;
+    final String? uid = _userId;
+    if (service == null || uid == null) return;
+    await service.saveProfileDetails(uid, bio: bio, photo: photo);
+  }
+
   // --------------------------------------------------------- communities
 
   List<Community> get communities => List<Community>.unmodifiable(_communities);

@@ -8,8 +8,8 @@ import '../utils/formatters.dart';
 import 'alumni_badge.dart';
 import 'user_avatar.dart';
 
-/// Top of a profile: avatar, username, join date, alumni badge and the
-/// karma / posts / comments numbers. Used on the user's own Profile tab and
+/// Top of a profile: photo, username, join date, alumni badge, bio and
+/// the karma / posts / comments numbers. Used on the user's own Profile tab and
 /// on other users' profiles.
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
@@ -29,7 +29,9 @@ class ProfileHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const SizedBox(height: AppSpacing.sm),
-        Center(child: _AvatarRing(name: user.username)),
+        Center(
+          child: _AvatarRing(name: user.username, photo: user.photo),
+        ),
         const SizedBox(height: AppSpacing.md),
         Text(
           user.handle,
@@ -46,6 +48,15 @@ class ProfileHeader extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           const Center(child: AlumniBadge(large: true)),
         ],
+        if (user.bio.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            user.bio,
+            key: const ValueKey<String>('profile-bio'),
+            style: context.text.body,
+            textAlign: TextAlign.center,
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         _StatsRow(
           stats: <(String, String)>[
@@ -61,9 +72,10 @@ class ProfileHeader extends StatelessWidget {
 
 /// The avatar inside a thin accent ring.
 class _AvatarRing extends StatelessWidget {
-  const _AvatarRing({required this.name});
+  const _AvatarRing({required this.name, required this.photo});
 
   final String name;
+  final String photo;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +93,7 @@ class _AvatarRing extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(color: p.background, shape: BoxShape.circle),
-        child: UserAvatar(name: name, radius: 40),
+        child: UserAvatar(name: name, radius: 40, photo: photo),
       ),
     );
   }

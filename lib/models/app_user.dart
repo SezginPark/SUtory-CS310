@@ -8,6 +8,8 @@ class AppUser {
     required this.email,
     required this.joinedAt,
     this.karma = 0,
+    this.bio = '',
+    this.photo = '',
   });
 
   final String id;
@@ -17,6 +19,16 @@ class AppUser {
 
   /// Score collected from votes on the user's posts and comments.
   final int karma;
+
+  /// A few words the user wrote about themselves, shown on their profile.
+  final String bio;
+
+  /// Profile photo as a data link (see `ImageData`), or empty for the
+  /// letter avatar.
+  final String photo;
+
+  /// Longest bio that can be saved.
+  static const int maxBioLength = 160;
 
   /// Username the way it is shown in the UI, e.g. "@night_owl".
   String get handle => '@$username';
@@ -29,7 +41,10 @@ class AppUser {
   bool get isAlumni => accountType == AccountType.alumni;
 
   /// The user as a map for Firestore (`users/{id}`). The id is the
-  /// document id, so it is not stored inside the map.
+  /// document id, so it is not stored inside the map. The bio and photo
+  /// are left out: they are only changed from Edit profile (see
+  /// `UserService.saveProfileDetails`), so saving the user at login never
+  /// clears them.
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'username': username,
@@ -46,12 +61,16 @@ class AppUser {
     final Object? username = data['username'];
     final Object? email = data['email'];
     final Object? karma = data['karma'];
+    final Object? bio = data['bio'];
+    final Object? photo = data['photo'];
     return AppUser(
       id: id,
       username: username is String && username.isNotEmpty ? username : 'user',
       email: email is String ? email : '',
       joinedAt: _readDate(data['joinedAt']),
       karma: karma is num ? karma.toInt() : 0,
+      bio: bio is String ? bio : '',
+      photo: photo is String ? photo : '',
     );
   }
 
@@ -64,13 +83,21 @@ class AppUser {
     return DateTime.now();
   }
 
-  AppUser copyWith({String? username, String? email, int? karma}) {
+  AppUser copyWith({
+    String? username,
+    String? email,
+    int? karma,
+    String? bio,
+    String? photo,
+  }) {
     return AppUser(
       id: id,
       username: username ?? this.username,
       email: email ?? this.email,
       joinedAt: joinedAt,
       karma: karma ?? this.karma,
+      bio: bio ?? this.bio,
+      photo: photo ?? this.photo,
     );
   }
 }

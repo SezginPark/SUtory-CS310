@@ -124,7 +124,11 @@ class _ChatTile extends StatelessWidget {
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.xs,
       ),
-      leading: UserAvatar(name: other.username, radius: 24),
+      leading: UserAvatar(
+        name: other.username,
+        radius: 24,
+        photo: other.photo,
+      ),
       title: Text(
         other.handle,
         style: context.text.cardTitle.copyWith(

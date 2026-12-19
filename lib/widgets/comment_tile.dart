@@ -73,6 +73,7 @@ class CommentTile extends StatelessWidget {
               child: UserAvatar(
                 name: author.username,
                 radius: comment.isReply ? 13 : 16,
+                photo: author.photo,
               ),
             ),
           ),

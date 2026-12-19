@@ -22,9 +22,13 @@ class FakeImageService implements ImageService {
 
   int picks = 0;
 
+  /// The size asked for in the last pick.
+  double? lastMaxSide;
+
   @override
-  Future<String?> pickImage() async {
+  Future<String?> pickImage({double maxSide = 1080}) async {
     picks++;
+    lastMaxSide = maxSide;
     final String? failure = failWith;
     if (failure != null) throw ImagePickException(failure);
     return cancel ? null : fakePhoto;

@@ -117,6 +117,16 @@ class FakeUserService implements UserService {
   final Map<String, List<String>> muted = <String, List<String>>{};
 
   @override
+  Future<void> saveProfileDetails(
+    String uid, {
+    required String bio,
+    required String photo,
+  }) async {
+    final AppUser? user = users[uid];
+    if (user != null) users[uid] = user.copyWith(bio: bio, photo: photo);
+  }
+
+  @override
   Future<UserLibrary> loadLibrary(String uid) async {
     return UserLibrary.fromMap(<String, dynamic>{
       'savedPostIds': saved[uid] ?? <String>[],

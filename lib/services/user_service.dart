@@ -55,6 +55,14 @@ abstract class UserService {
 
   /// Turns a type of notification off ([muted]) or back on, by its name.
   Future<void> setNotificationTypeMuted(String uid, String type, bool muted);
+
+  /// Saves the bio and the profile photo (a data link, or empty for none)
+  /// from Edit profile.
+  Future<void> saveProfileDetails(
+    String uid, {
+    required String bio,
+    required String photo,
+  });
 }
 
 /// [UserService] backed by the `users` collection in Cloud Firestore.
@@ -112,6 +120,18 @@ class FirestoreUserService implements UserService {
   @override
   Future<void> setNotificationTypeMuted(String uid, String type, bool muted) {
     return _setInList(uid, 'mutedNotifications', type, muted);
+  }
+
+  @override
+  Future<void> saveProfileDetails(
+    String uid, {
+    required String bio,
+    required String photo,
+  }) {
+    return _users.doc(uid).set(<String, Object?>{
+      'bio': bio,
+      'photo': photo,
+    }, SetOptions(merge: true));
   }
 
   /// Adds [id] to the end of the list field, or removes it. Only that one

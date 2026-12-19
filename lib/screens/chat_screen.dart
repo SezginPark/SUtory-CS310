@@ -108,7 +108,11 @@ class _ChatScreenState extends State<ChatScreen> {
           onTap: () => AppRoutes.openUser(context, other.id),
           child: Row(
             children: <Widget>[
-              UserAvatar(name: other.username, radius: 16),
+              UserAvatar(
+                name: other.username,
+                radius: 16,
+                photo: other.photo,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Flexible(
                 child: Text(other.handle, overflow: TextOverflow.ellipsis),
@@ -233,7 +237,7 @@ class _EmptyChat extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            UserAvatar(name: user.username, radius: 36),
+            UserAvatar(name: user.username, radius: 36, photo: user.photo),
             const SizedBox(height: AppSpacing.md),
             Text(user.handle, style: context.text.heading),
             const SizedBox(height: AppSpacing.xs),

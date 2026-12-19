@@ -120,7 +120,11 @@ class PostCard extends StatelessWidget {
                   else
                     GestureDetector(
                       onTap: () => AppRoutes.openUser(context, author.id),
-                      child: UserAvatar(name: author.username, radius: 18),
+                      child: UserAvatar(
+                        name: author.username,
+                        radius: 18,
+                        photo: author.photo,
+                      ),
                     ),
                   const SizedBox(width: 10),
                   Expanded(
