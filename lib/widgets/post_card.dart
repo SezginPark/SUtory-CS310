@@ -28,7 +28,8 @@ import 'vote_control.dart';
 /// comments, share, save). Posts in a list are separated by a thin line,
 /// edge to edge, instead of being boxed in cards.
 ///
-/// Less common actions are in the "⋯" menu of the header: **Report** on
+/// Share opens the phone's share menu with the installed apps. Less common
+/// actions are in the "⋯" menu of the header: **Copy link**; **Report** on
 /// other users' posts; **Edit**, **Delete** and Mark solved / sold / found
 /// on the user's own posts; **Pin** for the community's admins. Double
 /// tapping the text or the photo upvotes the post. The same widget is used
@@ -322,6 +323,11 @@ class PostCard extends StatelessWidget {
               : Icons.push_pin_rounded,
           onSelected: () => state.togglePinned(post.id),
         ),
+      _MenuAction(
+        label: 'Copy link',
+        icon: Icons.link_rounded,
+        onSelected: () => copyLink(context, ShareLinks.post(post.id)),
+      ),
       if (isOwn && onEdit != null)
         _MenuAction(
           label: 'Edit',
