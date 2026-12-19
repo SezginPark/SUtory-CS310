@@ -12,6 +12,8 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../utils/share_links.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../widgets/community_avatar.dart';
+import '../widgets/create_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/event_card.dart';
 import '../widgets/join_button.dart';
@@ -29,8 +31,8 @@ import 'communities_screen.dart';
 enum _ClubTab { posts, events }
 
 /// Wireframe 5 - Community Page. One community's description and posts,
-/// with the same Sort dropdown as the Home Feed. The "+" button opens
-/// Create Post with this community pre-selected. Official clubs also have
+/// with the same Sort dropdown as the Home Feed. Create in the bottom bar
+/// opens Create Post with this community pre-selected. Official clubs also have
 /// an Events tab.
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({
@@ -97,23 +99,25 @@ class _CommunityScreenState extends State<CommunityScreen> {
         community.canSeePosts &&
         _clubTab == _ClubTab.events;
 
+    const Widget gap = SizedBox(height: AppSpacing.md);
     final List<Widget> items = <Widget>[
-      _padded(
-        _CommunityHeader(
-          community: community,
-          isAdmin: state.isAdminOf(community.id),
-          onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
-        ),
+      _CommunityHeader(
+        community: community,
+        isAdmin: state.isAdminOf(community.id),
+        onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
       ),
+      gap,
       if (!community.canSeePosts)
         _LockedMessage(isRequested: community.isRequested)
-      else if (!community.isJoined)
+      else if (!community.isJoined) ...<Widget>[
         _padded(
           _JoinToPostHint(
             onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
           ),
         ),
-      if (community.canSeePosts && community.isOfficial)
+        gap,
+      ],
+      if (community.canSeePosts && community.isOfficial) ...<Widget>[
         _padded(
           SegmentedControl<_ClubTab>(
             value: _clubTab,
@@ -132,6 +136,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ],
           ),
         ),
+        gap,
+      ],
       if (showEvents)
         ..._eventItems(state, community)
       else if (community.canSeePosts)
@@ -142,49 +148,21 @@ class _CommunityScreenState extends State<CommunityScreen> {
       appBar: AppBar(title: Text(community.displayName)),
       body: SafeArea(
         child: ResponsiveCenter(
-          child: ListView.separated(
-            // No side padding, so the filter bar can scroll edge to edge.
-            padding: const EdgeInsets.only(
-              top: AppSpacing.md,
-              bottom: AppSpacing.fabClearance,
-            ),
+          child: ListView.builder(
+            // No side padding: the banner, the filter bar and the posts
+            // run edge to edge.
+            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
             itemCount: items.length,
-            separatorBuilder: (BuildContext context, int index) {
-              return const SizedBox(height: AppSpacing.md);
-            },
             itemBuilder: (BuildContext context, int index) => items[index],
           ),
         ),
       ),
-      floatingActionButton: _fab(state, community, showEvents),
+      // Create starts a post in this community when the user is a member.
       bottomNavigationBar: AppBottomNav(
         currentIndex: AppBottomNav.communitiesTab,
         onTap: _onTabTapped,
+        onCreate: () => showCreateSheet(context, communityId: community.id),
       ),
-    );
-  }
-
-  /// "+" for a new post, or for a new event on the Events tab. Only admins
-  /// can add events, so other members see no button there.
-  Widget? _fab(AppState state, Community community, bool showEvents) {
-    // Only members can post; others see a "Join to post" hint instead.
-    if (!community.isJoined) return null;
-    if (!showEvents) {
-      return FloatingActionButton(
-        heroTag: 'community-new-post',
-        tooltip: 'New post in ${community.displayName}',
-        onPressed: () {
-          AppRoutes.openPostForm(context, communityId: community.id);
-        },
-        child: const Icon(Icons.add),
-      );
-    }
-    if (!state.isAdminOf(community.id)) return null;
-    return FloatingActionButton(
-      heroTag: 'community-new-event',
-      tooltip: 'New event',
-      onPressed: () => AppRoutes.openEventForm(context, community.id),
-      child: const Icon(Icons.add),
     );
   }
 
@@ -202,40 +180,65 @@ class _CommunityScreenState extends State<CommunityScreen> {
         tag: _tag,
         onTagChanged: (PostTag? tag) => setState(() => _tag = tag),
       ),
+      const SizedBox(height: AppSpacing.sm),
+      Divider(color: context.palette.border, height: 1),
       if (posts.isEmpty)
         EmptyState(
           icon: Icons.forum_outlined,
           message: _tag != null
               ? 'No posts tagged "${_tag!.label}" here yet.'
               : community.isJoined
-              ? 'No posts here yet. Tap + to write the first one.'
+              ? 'No posts here yet. Tap Create to write the first one.'
               : 'No posts here yet.',
         ),
       for (final Post post in posts)
-        _padded(
-          PostCard(
-            key: ValueKey<String>(post.id),
-            post: post,
-            showCommunity: false,
-            showPinned: true,
-            onTap: () => AppRoutes.openPost(context, post.id),
-          ),
+        PostCard(
+          key: ValueKey<String>(post.id),
+          post: post,
+          showCommunity: false,
+          showPinned: true,
+          onTap: () => AppRoutes.openPost(context, post.id),
         ),
     ];
   }
 
-  /// The club's upcoming events (or an empty message).
+  /// The club's upcoming events (or an empty message). Admins get a
+  /// "New event" button on top.
   List<Widget> _eventItems(AppState state, Community community) {
     final List<ClubEvent> events = state.events(community.id);
     return <Widget>[
+      if (state.isAdminOf(community.id))
+        _padded(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Tooltip(
+              message: 'New event',
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => AppRoutes.openEventForm(context, community.id),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('New event'),
+              ),
+            ),
+          ),
+        ),
       if (events.isEmpty)
         const EmptyState(
           icon: Icons.event_outlined,
           message: 'No upcoming events yet.',
         ),
       for (final ClubEvent event in events)
-        _padded(
-          EventCard(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            0,
+          ),
+          child: EventCard(
             key: ValueKey<String>(event.id),
             event: event,
             onGoingPressed: () => state.toggleGoing(event.id),
@@ -252,9 +255,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 }
 
-/// Card at the top of the community page: name, description, member count
-/// and the Join / Joined button. Official clubs show a verified check and
-/// their admins see an Admin label.
+/// Top of the community page: a banner in the community's colour with its
+/// avatar overlapping it, then name, description, member count and the
+/// Join / Joined button. Official clubs show a verified check and their
+/// admins see an Admin label.
 class _CommunityHeader extends StatelessWidget {
   const _CommunityHeader({
     required this.community,
@@ -266,74 +270,139 @@ class _CommunityHeader extends StatelessWidget {
   final bool isAdmin;
   final VoidCallback onJoinPressed;
 
+  static const double _bannerHeight = 88;
+  static const double _avatarRadius = 34;
+
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final AppPalette p = context.palette;
+    final Color color = CommunityAvatar.colorFor(community.name);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Stack(
+          clipBehavior: Clip.none,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    community.displayName,
-                    style: context.text.heading,
-                  ),
-                ),
-                if (community.isOfficial) ...<Widget>[
-                  const SizedBox(width: 6),
-                  const OfficialBadge(size: 20),
-                ],
-                if (community.isPrivate) ...<Widget>[
-                  const SizedBox(width: 6),
-                  const PrivateBadge(size: 18),
-                ],
-              ],
-            ),
-            if (community.isOfficial) ...<Widget>[
-              const SizedBox(height: 2),
-              Text(
-                'Official club',
-                style: context.text.meta.copyWith(
-                  color: context.palette.accent,
-                  fontWeight: FontWeight.w600,
+            Container(
+              height: _bannerHeight,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[
+                    Color.lerp(color, Colors.white, 0.15)!,
+                    color,
+                    Color.lerp(color, Colors.black, 0.3)!,
+                  ],
                 ),
               ),
-            ],
-            if (community.isPrivate) ...<Widget>[
-              const SizedBox(height: 2),
-              Text(
-                'Private community',
-                style: context.text.meta.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '${community.description} · '
-              '${Formatters.compactCount(community.memberCount)} members',
-              style: context.text.meta,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.md,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                JoinButton(
-                  isJoined: community.isJoined,
-                  isPrivate: community.isPrivate,
-                  isRequested: community.isRequested,
-                  onPressed: onJoinPressed,
+            Positioned(
+              left: AppSpacing.lg,
+              bottom: -_avatarRadius,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: p.background,
+                  shape: BoxShape.circle,
                 ),
-                _InviteButton(community: community),
-                if (isAdmin) _MembersButton(community: community),
-                if (isAdmin) const _AdminLabel(),
-              ],
+                child: CommunityAvatar(
+                  name: community.name,
+                  radius: _avatarRadius,
+                ),
+              ),
             ),
           ],
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            _avatarRadius + AppSpacing.sm,
+            AppSpacing.lg,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      community.displayName,
+                      style: context.text.heading,
+                    ),
+                  ),
+                  if (community.isOfficial) ...<Widget>[
+                    const SizedBox(width: 6),
+                    const OfficialBadge(size: 20),
+                  ],
+                  if (community.isPrivate) ...<Widget>[
+                    const SizedBox(width: 6),
+                    const PrivateBadge(size: 18),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    TextSpan(
+                      text: Formatters.compactCount(community.memberCount),
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const TextSpan(text: ' members'),
+                  ],
+                ),
+                style: context.text.meta,
+              ),
+              if (community.isOfficial) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  'Official club',
+                  style: context.text.meta.copyWith(
+                    color: p.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              if (community.isPrivate) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  'Private community',
+                  style: context.text.meta.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                community.description,
+                style: context.text.body.copyWith(color: p.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  JoinButton(
+                    isJoined: community.isJoined,
+                    isPrivate: community.isPrivate,
+                    isRequested: community.isRequested,
+                    onPressed: onJoinPressed,
+                  ),
+                  _InviteButton(community: community),
+                  if (isAdmin) _MembersButton(community: community),
+                  if (isAdmin) const _AdminLabel(),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

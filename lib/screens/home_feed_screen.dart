@@ -9,6 +9,7 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../widgets/community_avatar.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/feed_filter_bar.dart';
 import '../widgets/post_card.dart';
@@ -61,7 +62,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     }
     return const EmptyState(
       icon: Icons.forum_outlined,
-      message: 'No posts yet. Tap + to write the first one.',
+      message: 'No posts yet. Tap Create to write the first one.',
     );
   }
 
@@ -87,13 +88,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           newToday: _newToday(state),
         ),
       ),
+      const SizedBox(height: AppSpacing.md),
       _CommunityStrip(
         communities: joined,
         onOpen: (Community community) =>
             AppRoutes.openCommunity(context, community.id),
         onExplore: _browseCommunities,
       ),
-      if (trending.isNotEmpty)
+      _sectionDivider(context),
+      if (trending.isNotEmpty) ...<Widget>[
+        const SizedBox(height: AppSpacing.sm),
         _TrendingSection(
           posts: trending,
           onOpen: (Post post) => AppRoutes.openPost(context, post.id),
@@ -103,6 +107,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             _tag = null;
           }),
         ),
+        const SizedBox(height: AppSpacing.md),
+        _sectionDivider(context),
+      ],
+      const SizedBox(height: AppSpacing.md),
       FeedFilterBar(
         scope: _scope,
         onScopeChanged: (FeedScope scope) => setState(() => _scope = scope),
@@ -111,33 +119,35 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         tag: _tag,
         onTagChanged: (PostTag? tag) => setState(() => _tag = tag),
       ),
+      const SizedBox(height: AppSpacing.sm),
+      _sectionDivider(context),
     ];
 
     return ResponsiveCenter(
-      child: ListView.separated(
-        // No side padding, so the filter bar can scroll edge to edge.
+      child: ListView.builder(
+        // No side padding: the strips, the filter bar and the posts run
+        // edge to edge, like a social feed.
         padding: const EdgeInsets.only(
           top: AppSpacing.md,
-          bottom: AppSpacing.fabClearance,
+          bottom: AppSpacing.xl,
         ),
         itemCount: top.length + (posts.isEmpty ? 1 : posts.length),
-        separatorBuilder: (BuildContext context, int index) {
-          return const SizedBox(height: AppSpacing.md);
-        },
         itemBuilder: (BuildContext context, int index) {
           if (index < top.length) return top[index];
           if (posts.isEmpty) return _emptyState(state);
           final Post post = posts[index - top.length];
-          return _padded(
-            PostCard(
-              key: ValueKey<String>(post.id),
-              post: post,
-              onTap: () => AppRoutes.openPost(context, post.id),
-            ),
+          return PostCard(
+            key: ValueKey<String>(post.id),
+            post: post,
+            onTap: () => AppRoutes.openPost(context, post.id),
           );
         },
       ),
     );
+  }
+
+  Widget _sectionDivider(BuildContext context) {
+    return Divider(height: 1, thickness: 1, color: context.palette.border);
   }
 
   /// Posts from the last 24 hours in the user's communities, written by
@@ -161,8 +171,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   }
 }
 
-/// Colored card at the top of the feed: a greeting that follows the time
-/// of day and how many new posts are waiting in the user's communities.
+/// Compact greeting at the top of the feed: the time of day, the user's
+/// name and how many new posts are waiting in their communities.
 class _GreetingCard extends StatelessWidget {
   const _GreetingCard({required this.username, required this.newToday});
 
@@ -183,62 +193,33 @@ class _GreetingCard extends StatelessWidget {
       1 => '1 new post in your communities today.',
       _ => '$newToday new posts in your communities today.',
     };
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[p.accent, Color.lerp(p.accent, p.upvote, 0.45)!],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          '${_greeting(DateTime.now())}, $username',
+          style: context.text.heading,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '${_greeting(DateTime.now())},',
-                  style: context.text.meta.copyWith(
-                    color: p.onAccent.withValues(alpha: 0.85),
-                  ),
+        const SizedBox(height: 2),
+        Row(
+          children: <Widget>[
+            if (newToday > 0) ...<Widget>[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: p.upvote,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  username,
-                  style: context.text.heading.copyWith(color: p.onAccent),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  subtitle,
-                  style: context.text.meta.copyWith(
-                    color: p.onAccent.withValues(alpha: 0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: p.onAccent.withValues(alpha: 0.18),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              newToday > 0
-                  ? Icons.mark_chat_unread_outlined
-                  : Icons.wb_sunny_outlined,
-              color: p.onAccent,
-            ),
-          ),
-        ],
-      ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(child: Text(subtitle, style: context.text.meta)),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -328,8 +309,13 @@ class _TrendingCard extends StatelessWidget {
         state.communityById(post.communityId)?.displayName ?? '';
     return SizedBox(
       width: 232,
-      child: Card(
-        margin: EdgeInsets.zero,
+      child: Material(
+        color: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: p.border),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -339,30 +325,27 @@ class _TrendingCard extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.upvote.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Text(
-                        '#$rank',
-                        style: context.text.meta.copyWith(
-                          color: p.upvote,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    CommunityAvatar(
+                      name: state.communityById(post.communityId)?.name ?? '',
+                      radius: 10,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         community,
-                        style: context.text.meta,
+                        style: context.text.meta.copyWith(
+                          color: p.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      '#$rank',
+                      style: context.text.meta.copyWith(
+                        color: p.upvote,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -425,7 +408,7 @@ class _CommunityStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 84,
+      height: 90,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -450,12 +433,10 @@ class _CommunityStrip extends StatelessWidget {
             tooltip: community.displayName,
             highlighted: true,
             onTap: () => onOpen(community),
-            child: Text(
-              community.name.isEmpty ? '?' : community.name[0].toUpperCase(),
-              style: context.text.heading.copyWith(
-                fontSize: 20,
-                color: context.palette.accent,
-              ),
+            child: CommunityAvatar(
+              name: community.name,
+              radius: 27,
+              ring: true,
             ),
           );
         },
@@ -477,9 +458,12 @@ class _Bubble extends StatelessWidget {
   final String label;
   final String tooltip;
   final VoidCallback onTap;
+
+  /// A [CommunityAvatar] for joined communities, or an icon.
   final Widget child;
 
-  /// Joined communities get an accent ring.
+  /// Joined communities bring their own ringed avatar; other entries get a
+  /// plain round frame.
   final bool highlighted;
 
   @override
@@ -491,27 +475,27 @@ class _Bubble extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: SizedBox(
-          width: 64,
+          width: 68,
           child: Column(
             children: <Widget>[
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: highlighted ? p.accentSoft : p.surfaceMuted,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: highlighted ? p.accent : p.border,
-                    width: highlighted ? 2 : 1,
+              if (highlighted)
+                child
+              else
+                Container(
+                  width: 64,
+                  height: 64,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.surfaceMuted,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.border),
                   ),
+                  child: child,
                 ),
-                child: child,
-              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 label,
-                style: context.text.meta,
+                style: context.text.meta.copyWith(color: p.textPrimary),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
