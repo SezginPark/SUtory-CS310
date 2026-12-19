@@ -18,12 +18,38 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // chats/{chatId}: private messages between two users. The id is the
+    // two user ids joined with "--" (see Conversation.idFor in the app),
+    // and only those two users can read or write the chat.
+    function inChat(chatId) {
+      return signedIn() && request.auth.uid in chatId.split('--');
+    }
+
+    match /chats/{chatId} {
+      // Checked on the saved users, so the Messages list query
+      // (userIds array-contains me) is allowed.
+      allow read: if signedIn() && request.auth.uid in resource.data.userIds;
+      allow create, update: if inChat(chatId)
+          && request.resource.data.userIds.hasOnly(chatId.split('--'));
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if inChat(chatId);
+        // A message is sent as the signed-in user and cannot be changed.
+        allow create: if inChat(chatId)
+            && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
     // Shared data: communities, posts, comments, notifications and any
     // collection added later. Every logged-in user can read and write it,
     // because joining a community, voting and notifying another user all
     // change documents that someone else created.
     match /{collection}/{document=**} {
-      allow read, write: if signedIn() && collection != 'users';
+      allow read, write: if signedIn()
+          && collection != 'users'
+          && collection != 'chats';
     }
   }
 }
