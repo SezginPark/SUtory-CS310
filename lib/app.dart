@@ -68,6 +68,9 @@ class _SutoryAppState extends State<SutoryApp> {
         widget.communityService ??
         (_usesFirebase ? FirestoreCommunityService() : null),
     pushService: _usesFirebase ? FirebasePushService() : null,
+    // Saved posts and "I'm going" are kept in the user's document. Tests
+    // with a fake login keep them in memory.
+    userService: _usesFirebase ? _userService : null,
     loadUser: _userService.getUser,
   );
   late final AuthController _auth = AuthController(

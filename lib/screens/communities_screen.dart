@@ -62,7 +62,11 @@ class CommunitiesScreen extends StatelessWidget {
 
     return ResponsiveCenter(
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        // Room at the bottom so the "New community" button covers nothing.
+        padding: const EdgeInsets.only(
+          top: AppSpacing.sm,
+          bottom: AppSpacing.fabClearance,
+        ),
         itemCount: communities.length,
         separatorBuilder: (BuildContext context, int index) {
           return const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg);

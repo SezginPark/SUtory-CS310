@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth_gate.dart';
+import 'screens/community_form_screen.dart';
 import 'screens/community_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/main_shell.dart';
@@ -127,6 +128,15 @@ class AppRoutes {
             editPostId: editPostId,
           );
         },
+      ),
+    );
+  }
+
+  /// "+" on the Communities tab -> New Community.
+  static Future<void> openCommunityForm(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const CommunityFormScreen(),
       ),
     );
   }

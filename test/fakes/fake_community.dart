@@ -94,6 +94,28 @@ class FakeCommunityService implements CommunityService {
     });
   }
 
+  int _nextId = 1;
+
+  @override
+  String newCommunityId() => 'fs_community_${_nextId++}';
+
+  @override
+  Future<void> createCommunity(
+    Community community, {
+    required String creatorId,
+  }) async {
+    final String? failure = failNextWrite;
+    if (failure != null) {
+      failNextWrite = null;
+      throw CommunityException(failure);
+    }
+    docs[community.id] = <String, dynamic>{
+      ...community.toMap(userId: creatorId),
+      'createdBy': creatorId,
+    };
+    _changes.add(null);
+  }
+
   Future<void> _write(
     String communityId,
     void Function(Map<String, dynamic> doc) change,
