@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
-import '../data/sample_data.dart';
 import '../models/community.dart';
 import '../models/poll.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
+import '../services/image_service.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
@@ -127,11 +128,23 @@ class _PostFormScreenState extends State<PostFormScreen> {
     });
   }
 
-  /// Step 2.2 has no image picker yet, so this attaches a sample photo.
-  void _attachSampleImage() {
-    final int postCount = AppStateScope.read(context).posts().length;
-    final List<String> images = SampleData.attachableImages;
-    setState(() => _imageUrl = images[postCount % images.length]);
+  bool _pickingImage = false;
+
+  /// Opens the phone's photos, like attaching a photo in a chat. The photo
+  /// is made smaller and saved inside the post.
+  Future<void> _pickImage() async {
+    if (_pickingImage) return;
+    final ImageService images = context.read<ImageService>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _pickingImage = true);
+    try {
+      final String? image = await images.pickImage();
+      if (image != null && mounted) setState(() => _imageUrl = image);
+    } on ImagePickException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -263,8 +276,10 @@ class _PostFormScreenState extends State<PostFormScreen> {
                           Expanded(
                             child: _AttachButton(
                               icon: Icons.add_photo_alternate_outlined,
-                              label: 'Add image',
-                              onTap: _attachSampleImage,
+                              label: _pickingImage
+                                  ? 'Opening photos...'
+                                  : 'Add image',
+                              onTap: _pickImage,
                             ),
                           ),
                         if (_imageUrl == null && _canAddPoll)
