@@ -113,11 +113,15 @@ class FakeUserService implements UserService {
   /// `goingEventIds` of each user.
   final Map<String, List<String>> going = <String, List<String>>{};
 
+  /// `mutedNotifications` of each user.
+  final Map<String, List<String>> muted = <String, List<String>>{};
+
   @override
   Future<UserLibrary> loadLibrary(String uid) async {
     return UserLibrary.fromMap(<String, dynamic>{
       'savedPostIds': saved[uid] ?? <String>[],
       'goingEventIds': going[uid] ?? <String>[],
+      'mutedNotifications': muted[uid] ?? <String>[],
     });
   }
 
@@ -129,6 +133,15 @@ class FakeUserService implements UserService {
   @override
   Future<void> setGoing(String uid, String eventId, bool value) async {
     _setInList(going.putIfAbsent(uid, () => <String>[]), eventId, value);
+  }
+
+  @override
+  Future<void> setNotificationTypeMuted(
+    String uid,
+    String type,
+    bool value,
+  ) async {
+    _setInList(muted.putIfAbsent(uid, () => <String>[]), type, value);
   }
 
   /// Like Firestore's arrayUnion / arrayRemove.
