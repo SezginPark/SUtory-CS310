@@ -100,18 +100,10 @@ class _SearchScreenState extends State<SearchScreen> {
               count: posts.length,
             ),
           for (final Post post in posts)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.md,
-              ),
-              child: PostCard(
-                key: ValueKey<String>(post.id),
-                post: post,
-                onTap: () => AppRoutes.openPost(context, post.id),
-              ),
+            PostCard(
+              key: ValueKey<String>(post.id),
+              post: post,
+              onTap: () => AppRoutes.openPost(context, post.id),
             ),
         ],
       ),

@@ -159,7 +159,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             children: <Widget>[
               Expanded(
                 child: ListView(
-                  padding: AppSpacing.screen,
+                  // The post runs edge to edge; the comments keep the
+                  // side margins.
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
                   children: <Widget>[
                     PostCard(
                       post: post,
@@ -171,10 +173,16 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         if (mounted) Navigator.of(context).pop();
                       },
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Comments (${comments.length})',
-                      style: context.text.sectionTitle,
+                    const Divider(height: 1),
+                    const SizedBox(height: AppSpacing.md),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: Text(
+                        'Comments (${comments.length})',
+                        style: context.text.sectionTitle,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     if (comments.isEmpty)
@@ -184,7 +192,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       ),
                     for (final Comment comment in comments)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          0,
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                        ),
                         child: CommentTile(
                           key: ValueKey<String>(comment.id),
                           comment: comment,

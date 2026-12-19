@@ -4,7 +4,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
 /// "Join" / "Joined" toggle for a community.
-/// Outlined while not joined, filled once joined. Private communities show
+/// Filled while not joined, a quiet outline once joined. Private communities show
 /// "Request" instead, and "Requested" while an admin has not answered.
 class JoinButton extends StatelessWidget {
   const JoinButton({
@@ -27,32 +27,34 @@ class JoinButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isJoined) {
-      return FilledButton(
-        style: FilledButton.styleFrom(
+    final TextStyle textStyle = context.text.pill.copyWith(
+      fontWeight: FontWeight.w600,
+    );
+    // Joined and Requested are quiet outlines; Join and Request are the
+    // call to action, filled with the brand color.
+    if (isJoined || isRequested) {
+      return OutlinedButton(
+        style: OutlinedButton.styleFrom(
           minimumSize: _size,
           padding: _padding,
-          shape: const StadiumBorder(),
-          textStyle: context.text.pill,
+          textStyle: textStyle,
+          foregroundColor: isRequested
+              ? context.palette.textSecondary
+              : context.palette.textPrimary,
         ),
         onPressed: onPressed,
-        child: const Text('Joined'),
+        child: Text(isJoined ? 'Joined' : 'Requested'),
       );
     }
-    final String label = isRequested
-        ? 'Requested'
-        : isPrivate
-        ? 'Request'
-        : 'Join';
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
+    return FilledButton(
+      style: FilledButton.styleFrom(
         minimumSize: _size,
         padding: _padding,
-        textStyle: context.text.pill,
-        foregroundColor: isRequested ? context.palette.textSecondary : null,
+        shape: const StadiumBorder(),
+        textStyle: textStyle,
       ),
       onPressed: onPressed,
-      child: Text(label),
+      child: Text(isPrivate ? 'Request' : 'Join'),
     );
   }
 }
