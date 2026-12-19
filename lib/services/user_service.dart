@@ -4,15 +4,22 @@ import '../models/app_user.dart';
 import '../models/firestore_fields.dart';
 
 /// What a user keeps for themselves: the posts they saved, most recently
-/// saved first, and the events they said they are going to.
+/// saved first, the events they said they are going to and the types of
+/// notifications they turned off.
 class UserLibrary {
   const UserLibrary({
     this.savedPostIds = const <String>[],
     this.goingEventIds = const <String>[],
+    this.mutedNotificationTypes = const <String>[],
   });
 
   final List<String> savedPostIds;
   final List<String> goingEventIds;
+
+  /// Names of the notification types the user turned off in Settings ->
+  /// Notifications, like `upvote`. The Cloud Function reads the same list
+  /// and sends no push for these types.
+  final List<String> mutedNotificationTypes;
 
   /// Reads the lists from a `users/{uid}` document. In Firestore the saved
   /// posts are stored oldest first (new ones are appended), so they are
@@ -22,6 +29,7 @@ class UserLibrary {
     return UserLibrary(
       savedPostIds: readStrings(data['savedPostIds']).reversed.toList(),
       goingEventIds: readStrings(data['goingEventIds']),
+      mutedNotificationTypes: readStrings(data['mutedNotifications']),
     );
   }
 }
@@ -44,12 +52,16 @@ abstract class UserService {
 
   /// Remembers that the user is going to the event, or takes it back.
   Future<void> setGoing(String uid, String eventId, bool going);
+
+  /// Turns a type of notification off ([muted]) or back on, by its name.
+  Future<void> setNotificationTypeMuted(String uid, String type, bool muted);
 }
 
 /// [UserService] backed by the `users` collection in Cloud Firestore.
 /// Each document id is the user's Firebase Auth id. The saved posts are in
-/// `savedPostIds` and the events in `goingEventIds`; only the user can
-/// change their own document (see `firestore.rules`).
+/// `savedPostIds`, the events in `goingEventIds` and the notification types
+/// that are turned off in `mutedNotifications`; only the user can change
+/// their own document (see `firestore.rules`).
 class FirestoreUserService implements UserService {
   FirestoreUserService({FirebaseFirestore? firestore})
     : _firestoreOverride = firestore;
@@ -95,6 +107,11 @@ class FirestoreUserService implements UserService {
   @override
   Future<void> setGoing(String uid, String eventId, bool going) {
     return _setInList(uid, 'goingEventIds', eventId, going);
+  }
+
+  @override
+  Future<void> setNotificationTypeMuted(String uid, String type, bool muted) {
+    return _setInList(uid, 'mutedNotifications', type, muted);
   }
 
   /// Adds [id] to the end of the list field, or removes it. Only that one
