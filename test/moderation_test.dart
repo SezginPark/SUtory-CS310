@@ -10,6 +10,7 @@ import 'package:sutory/utils/validators.dart';
 
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_post_service.dart';
+import 'fakes/sample_data.dart';
 
 /// Reported posts and comments are hidden, and community admins remove or
 /// keep them. Also the length limits that firestore.rules has too.
@@ -65,7 +66,7 @@ void main() {
     service = FakePostService();
     users = FakeUserService(<AppUser>[me, other]);
     state = AppState(
-      now: now,
+      initialData: SampleData.data(now),
       postService: service,
       userService: users,
       loadUser: (String id) async => id == other.id ? other : null,
@@ -261,7 +262,7 @@ void main() {
       expect(state.canSeePost(state.postById('fs_p1')!), isFalse);
 
       final AppState moderatorState = AppState(
-        now: now,
+        initialData: SampleData.data(now),
         postService: service..moderators.add(me.id),
         userService: users,
         loadUser: (String id) async => id == other.id ? other : null,

@@ -1,12 +1,67 @@
 import 'dart:async';
 
+import 'package:sutory/models/club_event.dart';
 import 'package:sutory/models/community.dart';
 import 'package:sutory/services/community_service.dart';
 
-/// [CommunityService] for tests that keeps the `communities/{id}` documents
-/// in a map, shaped the same way as in Firestore. Every change is sent to
-/// the listeners, like Firestore snapshots.
+import 'sample_data.dart';
+
+/// [CommunityService] for tests that keeps the `communities/{id}` and
+/// `events/{id}` documents in maps, shaped the same way as in Firestore.
+/// Every change is sent to the listeners, like Firestore snapshots.
+///
+/// Unless [empty] is set, the database holds the sample communities and
+/// club events as soon as the first user looks at it, and that user runs
+/// the clubs the sample user runs (like a database filled by the seed
+/// script, where the first account became the admin).
 class FakeCommunityService implements CommunityService {
+  FakeCommunityService({this.empty = false});
+
+  /// When true the database has no communities or events.
+  final bool empty;
+  bool _filled = false;
+
+  /// `events/{id}` documents.
+  final Map<String, Map<String, dynamic>> eventDocs =
+      <String, Map<String, dynamic>>{};
+
+  /// Who is going to an event, as stored.
+  List<String> goingTo(String eventId) =>
+      List<String>.of(eventDocs[eventId]!['goingIds'] as List<String>);
+
+  void _fill(String userId) {
+    if (_filled) return;
+    _filled = true;
+    if (empty || docs.isNotEmpty) return;
+    String swap(String id) => id == SampleData.currentUserId ? userId : id;
+    for (final Community community in SampleData.communities()) {
+      docs[community.id] = <String, dynamic>{
+        ...community.toMap(),
+        'adminIds': <String>[
+          for (final String id in community.adminIds) swap(id),
+        ],
+        'memberIds': <String>[
+          for (final String id in community.memberIds) swap(id),
+          if (community.isAdmin(SampleData.currentUserId) &&
+              !community.memberIds.contains(SampleData.currentUserId))
+            userId,
+        ],
+        'requestIds': <String>[
+          for (final String id in community.requestIds) swap(id),
+        ],
+      };
+    }
+    for (final ClubEvent event in SampleData.events(DateTime.now())) {
+      eventDocs[event.id] = <String, dynamic>{
+        ...event.toMap(),
+        // Made-up people, so the counts match the sample data.
+        'goingIds': <String>[
+          for (int i = 0; i < event.goingCount; i++) 'fan_${event.id}_$i',
+        ],
+      };
+    }
+  }
+
   /// `communities/{id}` documents, in the order they were added.
   final Map<String, Map<String, dynamic>> docs =
       <String, Map<String, dynamic>>{};
@@ -19,9 +74,6 @@ class FakeCommunityService implements CommunityService {
   /// When set, loading fails with this message.
   String? failLoading;
 
-  /// How many times [seedIfEmpty] added communities.
-  int seedCount = 0;
-
   /// Members of a community as stored, the current user included.
   List<String> membersOf(String id) => _list(id, 'memberIds');
   List<String> requestsOf(String id) => _list(id, 'requestIds');
@@ -33,6 +85,7 @@ class FakeCommunityService implements CommunityService {
 
   @override
   Stream<List<Community>> watchCommunities({required String userId}) async* {
+    _fill(userId);
     yield _read(userId);
     yield* _changes.stream.map((void _) => _read(userId));
   }
@@ -47,16 +100,45 @@ class FakeCommunityService implements CommunityService {
   }
 
   @override
-  Future<bool> seedIfEmpty(List<Community> communities) async {
+  Stream<List<ClubEvent>> watchEvents({required String userId}) async* {
+    _fill(userId);
+    yield _readEvents(userId);
+    yield* _changes.stream.map((void _) => _readEvents(userId));
+  }
+
+  List<ClubEvent> _readEvents(String userId) {
     final String? failure = failLoading;
     if (failure != null) throw CommunityException(failure);
-    if (docs.isNotEmpty) return false;
-    seedCount++;
-    for (final Community community in communities) {
-      docs[community.id] = community.toMap();
-    }
+    return <ClubEvent>[
+      for (final MapEntry<String, Map<String, dynamic>> doc
+          in eventDocs.entries)
+        ClubEvent.fromMap(doc.key, doc.value, currentUserId: userId),
+    ];
+  }
+
+  int _nextEventId = 1;
+
+  @override
+  String newEventId() => 'fs_event_${_nextEventId++}';
+
+  @override
+  Future<void> addEvent(ClubEvent event, {required String creatorId}) async {
+    eventDocs[event.id] = <String, dynamic>{
+      ...event.toMap(),
+      'createdBy': creatorId,
+      'goingIds': <String>[],
+    };
     _changes.add(null);
-    return true;
+  }
+
+  @override
+  Future<void> setGoing(String eventId, String userId, bool going) async {
+    final Map<String, dynamic>? doc = eventDocs[eventId];
+    if (doc == null) return;
+    final List<String> ids = goingTo(eventId)..remove(userId);
+    if (going) ids.add(userId);
+    doc['goingIds'] = ids;
+    _changes.add(null);
   }
 
   @override

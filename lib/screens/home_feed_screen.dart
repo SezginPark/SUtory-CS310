@@ -13,6 +13,7 @@ import '../widgets/app_bottom_nav.dart';
 import '../widgets/community_avatar.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/feed_filter_bar.dart';
+import '../widgets/load_error.dart';
 import '../widgets/post_card.dart';
 import '../widgets/responsive_center.dart';
 
@@ -38,6 +39,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   }
 
   Widget _emptyState(AppState state) {
+    // The posts are still on their way from Firestore.
+    if (state.postsLoading || state.communitiesStatus == LoadStatus.loading) {
+      return const LoadingIndicator();
+    }
+    if (state.communitiesStatus == LoadStatus.error) {
+      return LoadError(
+        message: state.communitiesError ?? 'Could not load the feed.',
+        onRetry: state.reloadCommunities,
+      );
+    }
     if (_tag != null) {
       return EmptyState(
         icon: Icons.filter_alt_off_outlined,

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sutory/data/sample_data.dart';
 import 'package:sutory/models/chat.dart';
 import 'package:sutory/screens/chat_screen.dart';
 import 'package:sutory/screens/messages_screen.dart';
 import 'package:sutory/services/chat_service.dart';
 
+import 'fakes/sample_data.dart';
 import 'widget_test.dart'
     show logIn, pumpApp, showAllCommunities, tapName, tapVisible;
 

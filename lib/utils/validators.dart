@@ -1,4 +1,5 @@
 import '../models/account_type.dart';
+import 'turkish_text.dart';
 
 /// Form validators. Each one returns an error message to show under the
 /// field, or null when the value is valid.
@@ -20,7 +21,8 @@ class Validators {
     if (text.isEmpty) return 'Username is required';
     if (text.length < 3) return 'Username must be at least 3 characters';
     if (text.length > 20) return 'Username must be at most 20 characters';
-    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(text)) {
+    // English and Turkish letters, so "şükrü_ı" is a valid username.
+    if (!RegExp(r'^[a-zA-Z0-9_çğıöşüÇĞİÖŞÜ]+$').hasMatch(text)) {
       return 'Use only letters, numbers and underscores';
     }
     return null;
@@ -65,7 +67,8 @@ class Validators {
     if (text.isEmpty) return 'Option cannot be empty';
     if (text.length > 60) return 'Option must be at most 60 characters';
     final bool isDuplicate = otherOptions.any(
-      (String other) => other.trim().toLowerCase() == text.toLowerCase(),
+      (String other) =>
+          TurkishText.lower(other.trim()) == TurkishText.lower(text),
     );
     if (isDuplicate) return 'Options must be different';
     return null;

@@ -1,22 +1,37 @@
-import '../models/app_notification.dart';
-import '../models/app_user.dart';
-import '../models/club_event.dart';
-import '../models/comment.dart';
-import '../models/community.dart';
-import '../models/poll.dart';
-import '../models/post.dart';
-import '../models/post_tag.dart';
+import 'package:sutory/models/app_notification.dart';
+import 'package:sutory/models/app_user.dart';
+import 'package:sutory/models/club_event.dart';
+import 'package:sutory/models/comment.dart';
+import 'package:sutory/models/community.dart';
+import 'package:sutory/models/poll.dart';
+import 'package:sutory/models/post.dart';
+import 'package:sutory/models/post_tag.dart';
+import 'package:sutory/state/initial_data.dart';
 
-/// Placeholder data used in Step 2.2 instead of a backend.
-/// Firebase will replace this in Step 3.
+/// Made-up users, communities, posts and so on for the tests. The app
+/// itself starts empty and loads everything from Firestore; these tests
+/// run without Firebase, so they get this data instead (see
+/// [InitialData]).
 class SampleData {
   SampleData._();
 
-  /// Id of the user who is "logged in" while the app uses placeholder data.
+  /// Everything below, as the data [AppState] starts with.
+  static InitialData data([DateTime? now]) {
+    final DateTime start = now ?? DateTime.now();
+    return InitialData(
+      currentUserId: currentUserId,
+      users: users(),
+      communities: communities(),
+      posts: posts(start),
+      comments: comments(start),
+      events: events(start),
+      notifications: notifications(start),
+    );
+  }
+
+  /// Id of the user who is "logged in" in the tests.
   static const String currentUserId = 'u_night_owl';
 
-  /// Images that "+ Add image" attaches in the Create / Edit Post form.
-  /// A real image picker comes with the backend in Step 3.
   static List<AppUser> users() {
     return <AppUser>[
       AppUser(
@@ -156,7 +171,8 @@ class SampleData {
         communityId: 'c_marketplace',
         authorId: 'u_calc_dealer',
         title: 'Anyone selling a used calculator?',
-        content: 'I need a scientific calculator for the MATH201 final. '
+        content:
+            'I need a scientific calculator for the MATH201 final. '
             'A Casio fx-991 or something similar would be perfect. '
             'I can pick it up anywhere on campus.',
         createdAt: ago(hours: 1),
@@ -168,7 +184,8 @@ class SampleData {
         communityId: 'c_events',
         authorId: 'u_tea_enjoyer',
         title: 'Free concert tonight?',
-        content: 'I heard there is a free concert at the amphitheatre tonight '
+        content:
+            'I heard there is a free concert at the amphitheatre tonight '
             'at 20:00. Does anyone know who is playing and whether we '
             'need to register first?',
         createdAt: ago(hours: 1, minutes: 20),
@@ -180,7 +197,8 @@ class SampleData {
         communityId: 'c_courses',
         authorId: 'u_lostinlib',
         title: 'Best CS310 resources?',
-        content: 'Which resources helped you the most with Flutter layouts and '
+        content:
+            'Which resources helped you the most with Flutter layouts and '
             'navigation? Lecture slides are fine, but I am looking for '
             'extra practice material.',
         createdAt: ago(hours: 2),
@@ -193,7 +211,8 @@ class SampleData {
         communityId: 'c_courses',
         authorId: 'u_midterm_ghost',
         title: 'CS310 Step 2 questions',
-        content: 'Our group is working on the UI implementation step. Do we '
+        content:
+            'Our group is working on the UI implementation step. Do we '
             'really need a custom font and both local and network images? '
             'Sharing my desk setup for motivation.',
         createdAt: ago(hours: 3),
@@ -206,7 +225,8 @@ class SampleData {
         communityId: 'c_marketplace',
         authorId: currentUserId,
         title: 'Selling my CS201 textbook',
-        content: 'Barely used and no highlighting. Half the bookstore price. '
+        content:
+            'Barely used and no highlighting. Half the bookstore price. '
             'I am usually around FENS in the afternoons.',
         createdAt: ago(hours: 4),
         imageUrl: 'https://picsum.photos/seed/sutory-books/800/450',
@@ -218,7 +238,8 @@ class SampleData {
         communityId: 'c_dorms',
         authorId: currentUserId,
         title: 'Dorm laundry broken again',
-        content: 'Two of the three washing machines in B8 are out of order '
+        content:
+            'Two of the three washing machines in B8 are out of order '
             'again. Has anyone already reported it to the dorm office?',
         createdAt: ago(hours: 5),
         votes: 7,
@@ -229,7 +250,8 @@ class SampleData {
         communityId: 'c_courses',
         authorId: 'u_coffee_addict',
         title: 'MATH201 midterm tips',
-        content: 'Solve the last three years of past exams and focus on the '
+        content:
+            'Solve the last three years of past exams and focus on the '
             'eigenvalue questions. The recitation problems are very close '
             'to what shows up in the exam.',
         createdAt: ago(hours: 6),
@@ -241,7 +263,8 @@ class SampleData {
         communityId: 'c_dorms',
         authorId: 'u_tea_enjoyer',
         title: 'Should quiet hours start at 23:00 during finals?',
-        content: 'The dorm office asked for feedback. Vote so we can send '
+        content:
+            'The dorm office asked for feedback. Vote so we can send '
             'them a clear answer before the finals start.',
         createdAt: ago(hours: 7),
         votes: 18,
@@ -260,7 +283,8 @@ class SampleData {
         communityId: 'c_robotics',
         authorId: 'u_dormlord',
         title: 'Welcome! Read this before the first meeting',
-        content: 'We meet every Wednesday at 18:30 in FENS L062. New members '
+        content:
+            'We meet every Wednesday at 18:30 in FENS L062. New members '
             'are welcome and no experience is needed. Workshops are listed '
             'in the Events tab.',
         createdAt: ago(hours: 30),
@@ -272,7 +296,8 @@ class SampleData {
         communityId: 'c_robotics',
         authorId: 'u_lostinlib',
         title: 'Which board should a beginner buy?',
-        content: 'I want to build a small line follower. Is an Arduino Uno '
+        content:
+            'I want to build a small line follower. Is an Arduino Uno '
             'enough or should I get an ESP32 right away?',
         createdAt: ago(hours: 20),
         votes: 6,
@@ -283,7 +308,8 @@ class SampleData {
         communityId: 'c_film',
         authorId: 'u_tea_enjoyer',
         title: 'December screening schedule',
-        content: 'Screenings are on Thursdays at 20:00 in the University '
+        content:
+            'Screenings are on Thursdays at 20:00 in the University '
             'Center cinema hall. Entry is free for members.',
         createdAt: ago(hours: 28),
         votes: 17,
@@ -294,7 +320,8 @@ class SampleData {
         communityId: 'c_film',
         authorId: 'u_calc_dealer',
         title: 'Ideas for the next movie night?',
-        content: 'Something with subtitles that is not longer than two '
+        content:
+            'Something with subtitles that is not longer than two '
             'hours. Drop your ideas below.',
         createdAt: ago(hours: 22),
         votes: 4,
@@ -305,7 +332,8 @@ class SampleData {
         communityId: 'c_lost_found',
         authorId: 'u_dormlord',
         title: 'Lost: black umbrella near FASS',
-        content: 'I left a black umbrella with a wooden handle in front of '
+        content:
+            'I left a black umbrella with a wooden handle in front of '
             'FASS G022 yesterday evening. Please message me if you saw it.',
         createdAt: ago(hours: 9),
         votes: 3,
@@ -325,7 +353,8 @@ class SampleData {
         id: 'cm_1',
         postId: 'p_step2',
         authorId: 'u_lostinlib',
-        content: 'Yes, both are in the guideline. A logo works for the local '
+        content:
+            'Yes, both are in the guideline. A logo works for the local '
             'image and any post photo for the network one.',
         createdAt: ago(hours: 2),
         votes: 5,
@@ -387,7 +416,8 @@ class SampleData {
         id: 'cm_8',
         postId: 'p_resources',
         authorId: currentUserId,
-        content: 'The official Flutter codelabs are great for layouts. Start '
+        content:
+            'The official Flutter codelabs are great for layouts. Start '
             'with the "Basic Flutter layout" one.',
         createdAt: ago(hours: 1, minutes: 30),
         votes: 8,

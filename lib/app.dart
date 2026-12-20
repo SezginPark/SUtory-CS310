@@ -13,6 +13,7 @@ import 'services/user_service.dart';
 import 'state/app_state.dart';
 import 'state/app_state_scope.dart';
 import 'state/auth_controller.dart';
+import 'state/initial_data.dart';
 import 'state/settings_controller.dart';
 import 'state/settings_scope.dart';
 import 'theme/app_theme.dart';
@@ -31,6 +32,7 @@ class SutoryApp extends StatefulWidget {
     this.communityService,
     this.imageService,
     this.chatService,
+    this.initialData,
   });
 
   /// Settings loaded in `main`. Tests leave it out and get the defaults.
@@ -43,7 +45,7 @@ class SutoryApp extends StatefulWidget {
 
   /// Where posts and comments are saved. The app uses Firestore. Tests that
   /// pass a fake [authService] get no post service unless they pass one, so
-  /// they keep running on the sample data.
+  /// they keep running on their [initialData].
   final PostService? postService;
 
   /// Where communities and their members are saved. Like [postService],
@@ -58,6 +60,10 @@ class SutoryApp extends StatefulWidget {
   /// memory unless they pass one.
   final ChatService? chatService;
 
+  /// Data the app starts with. The app starts empty and loads everything
+  /// from Firestore after login; tests pass made-up data here.
+  final InitialData? initialData;
+
   @override
   State<SutoryApp> createState() => _SutoryAppState();
 }
@@ -68,6 +74,7 @@ class _SutoryAppState extends State<SutoryApp> {
   // Tests pass a fake authService and run without Firebase.
   late final bool _usesFirebase = widget.authService == null;
   late final AppState _appState = AppState(
+    initialData: widget.initialData ?? const InitialData(),
     postService:
         widget.postService ?? (_usesFirebase ? FirestorePostService() : null),
     communityService:
@@ -105,8 +112,30 @@ class _SutoryAppState extends State<SutoryApp> {
     AppRoutes.openPost(context, postId);
   }
 
+  AuthStatus? _lastAuthStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _auth.addListener(_onAuthChanged);
+  }
+
+  /// A user banned while using the app is taken out of every screen to the
+  /// ban screen (shown by the login route, see `AuthGate`).
+  void _onAuthChanged() {
+    final AuthStatus status = _auth.status;
+    if (status == AuthStatus.banned && _lastAuthStatus == AuthStatus.signedIn) {
+      _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        AppRoutes.login,
+        (Route<dynamic> route) => false,
+      );
+    }
+    _lastAuthStatus = status;
+  }
+
   @override
   void dispose() {
+    _auth.removeListener(_onAuthChanged);
     _appState.dispose();
     _auth.dispose();
     _settings.dispose();

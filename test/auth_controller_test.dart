@@ -143,4 +143,29 @@ void main() {
     expect(copy.joinedAt, original.joinedAt);
     expect(copy.karma, 128);
   });
+
+  test('a ban while signed in takes effect right away', () async {
+    await auth.signIn(email: 'a@sabanciuniv.edu', password: 'secret123');
+    await pumpEventQueue();
+    expect(auth.status, AuthStatus.signedIn);
+    final String uid = auth.uid!;
+
+    await userService.setBanned(uid, true, byUid: 'uid_admin');
+    await pumpEventQueue();
+    expect(auth.status, AuthStatus.banned);
+    expect(auth.profile, isNull);
+
+    await userService.setBanned(uid, false, byUid: 'uid_admin');
+    await pumpEventQueue();
+    expect(auth.status, AuthStatus.signedIn);
+    expect(auth.profile?.id, uid);
+  });
+
+  test('a ban of another user changes nothing', () async {
+    await auth.signIn(email: 'a@sabanciuniv.edu', password: 'secret123');
+    await pumpEventQueue();
+    await userService.setBanned('uid_someone_else', true, byUid: 'uid_admin');
+    await pumpEventQueue();
+    expect(auth.status, AuthStatus.signedIn);
+  });
 }
