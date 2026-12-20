@@ -112,7 +112,11 @@ class FirebaseAuthService implements AuthService {
   Future<AuthAccount?> reload() {
     return _guard(() async {
       await _auth.currentUser?.reload();
-      return _toAccount(_auth.currentUser);
+      final User? user = _auth.currentUser;
+      // firestore.rules only lets verified users in. The rules see the
+      // sign-in token, so it is refreshed once the email is verified.
+      if (user != null && user.emailVerified) await user.getIdToken(true);
+      return _toAccount(user);
     });
   }
 

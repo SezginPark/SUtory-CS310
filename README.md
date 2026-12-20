@@ -23,7 +23,7 @@ SUtory aims to fill this gap with a simple, campus-only space where:
 - **Comments and replies:** threaded discussions with upvote/downvote
 - **Search:** find posts and communities, with filtering
 - **Profile:** your posts, comments, and karma
-- **Moderation:** report posts for spam, harassment, or inappropriate content
+- **Moderation:** a word filter for posts, comments and messages; users report posts and comments (spam, harassment, inappropriate content) and can block users. Reported content is hidden for the reporter at once and for everyone after 3 reports; the community admins see it under **Reports** on the community page and remove it or keep it
 
 ## Project Progress
 
@@ -71,10 +71,10 @@ The app uses the Firebase project `sutory-cs310`:
   - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id. A photo added to a post is made smaller on the phone and saved inside the post, so no paid Firebase Storage is needed.
   - `notifications/{id}`: notifications for comments, replies and upvotes.
   - `chats/{uid1--uid2}` and `chats/{id}/messages/{id}`: private messages between two users.
-  - `reports/{postId_reporterId}`: reported posts, for the moderators. Only readable in the Firebase console.
+  - `reports/{postId or commentId}_{reporterId}`: what was reported and why, for the moderators. Only readable in the Firebase console. The post or comment itself counts its reports in `reports.{userId}`.
   - In `users/{uid}`, `blockedUserIds` lists the users someone blocked; blocked users cannot message them.
 - **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification or a private message is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.
-- **Security rules** (`firestore.rules`): users can only change their own data (their profile, posts, comments and messages, and their own vote or membership in shared documents); community admins can manage their community. `firestore_rules_test/` checks the rules in the Firestore emulator (`npm install && npm test` in that folder, needs Node.js and Java). Deploy them with `firebase deploy --only firestore:rules`.
+- **Security rules** (`firestore.rules`): only signed-in users with a verified `@sabanciuniv.edu` (or `@alumni.sabanciuniv.edu`) email can read or write the app's data. Users can only change their own data (their profile, posts, comments and messages, and their own vote, report or membership in shared documents); community admins can manage their community and remove or keep reported posts and comments in it. Texts have the same length limits as in the app (post 5000, comment 2000, message 1000 characters, bio 160). `firestore_rules_test/` checks the rules in the Firestore emulator (`npm install && npm test` in that folder, needs Node.js and Java). Deploy them with `firebase deploy --only firestore:rules`.
 
 ### Email pages
 

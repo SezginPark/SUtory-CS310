@@ -1,11 +1,13 @@
 rules_version = '2';
 
 // Firestore security rules for SUtory.
-// Only logged-in users can read or write, and everyone can only change
-// what is theirs: their own profile, posts, comments and messages, and
-// their own entry in shared things (their vote on a post, their
-// membership of a community). Community admins can also manage their
-// community. The Cloud Functions use the Admin SDK and are not limited
+// Only students with a verified Sabancı University email can read or
+// write the app's data, and everyone can only change what is theirs:
+// their own profile, posts, comments and messages, and their own entry
+// in shared things (their vote or report on a post, their membership of
+// a community). Community admins can also manage their community and
+// remove posts and comments in it. Texts have the same length limits as
+// in the app. The Cloud Functions use the Admin SDK and are not limited
 // by these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -16,6 +18,22 @@ service cloud.firestore {
 
     function me() {
       return request.auth.uid;
+    }
+
+    // A logged-in student or alumnus whose university email is verified.
+    // Only their own profile can be written before that (at sign up).
+    function student() {
+      return signedIn()
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.lower()
+              .matches('.+@(alumni[.])?sabanciuniv[.]edu');
+    }
+
+    // A text field of the new data is missing, empty or not longer than
+    // [max].
+    function textUpTo(field, max) {
+      let value = request.resource.data.get(field, null);
+      return value == null || (value is string && value.size() <= max);
     }
 
     // The top-level fields an update changes.
@@ -55,11 +73,24 @@ service cloud.firestore {
           && request.resource.data.authorId == me();
     }
 
+    // An admin of the community the post is in.
+    function isAdminOfPost(postId) {
+      return isAdminOf(get(/databases/$(database)/documents/posts/$(postId))
+          .data.communityId);
+    }
+
+    // Post texts within the limits of the post form.
+    function validPost() {
+      return textUpTo('title', 100) && textUpTo('content', 5000);
+    }
+
     // users/{userId}: profiles. The document id is the Firebase Auth id of
     // the user.
     match /users/{userId} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() && request.auth.uid == userId
+          && textUpTo('bio', 160)
+          && textUpTo('photo', 900000);
       allow delete: if false;
     }
 
@@ -67,7 +98,7 @@ service cloud.firestore {
     // two user ids joined with "--" (see Conversation.idFor in the app),
     // and only those two users can read or write the chat.
     function inChat(chatId) {
-      return signedIn() && request.auth.uid in chatId.split('--');
+      return student() && request.auth.uid in chatId.split('--');
     }
 
     // Neither user of the chat blocked the signed-in user (blockedUserIds
@@ -83,7 +114,7 @@ service cloud.firestore {
     match /chats/{chatId} {
       // Checked on the saved users, so the Messages list query
       // (userIds array-contains me) is allowed.
-      allow read: if signedIn() && request.auth.uid in resource.data.userIds;
+      allow read: if student() && request.auth.uid in resource.data.userIds;
       allow create, update: if inChat(chatId)
           && request.resource.data.userIds.hasOnly(chatId.split('--'));
       allow delete: if false;
@@ -94,6 +125,7 @@ service cloud.firestore {
         // Nobody can message a user who blocked them.
         allow create: if inChat(chatId)
             && request.resource.data.senderId == request.auth.uid
+            && textUpTo('text', 1000)
             && notBlockedIn(chatId);
         allow update, delete: if false;
       }
@@ -103,10 +135,12 @@ service cloud.firestore {
     // Admins can change everything; other users can only join, leave or
     // ask to join themselves.
     match /communities/{communityId} {
-      allow read: if signedIn();
-      allow create: if signedIn()
-          && request.resource.data.get('createdBy', me()) == me();
-      allow update: if signedIn() && (
+      allow read: if student();
+      allow create: if student()
+          && request.resource.data.get('createdBy', me()) == me()
+          && textUpTo('name', 24)
+          && textUpTo('description', 120);
+      allow update: if student() && (
           me() in resource.data.get('adminIds', [])
           || (changed().hasOnly(['memberIds', 'requestIds', 'memberCount'])
               && onlyMeAddedOrRemovedIn('memberIds')
@@ -116,33 +150,45 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // posts/{id}: only the author edits or deletes a post. Others can only
-    // set their own vote or poll answer; community admins can pin it.
+    // posts/{id}: only the author edits a post. Others can only set their
+    // own vote, poll answer or report (reports.{uid}). Community admins can
+    // pin a post, keep a reported one (clear its reports) or remove it.
     match /posts/{postId} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.authorId == me();
-      allow update: if signedIn() && (
-          isOwner()
+      allow read: if student();
+      allow create: if student() && request.resource.data.authorId == me()
+          && validPost();
+      allow update: if student() && (
+          (isOwner() && validPost())
           || (onlyMyEntryIn('votes') && myVoteIsValid())
           || onlyMyEntryIn('pollVotes')
-          || (changed().hasOnly(['isPinned'])
+          || onlyMyEntryIn('reports')
+          || (changed().hasOnly(['isPinned', 'reports'])
               && isAdminOf(resource.data.communityId)));
-      allow delete: if signedIn() && resource.data.authorId == me();
+      allow delete: if student() && (
+          resource.data.authorId == me()
+          || isAdminOf(resource.data.communityId));
     }
 
     // comments/{id}: only the author edits a comment; others can only
-    // vote. A comment can be deleted by its author, by the author of the
-    // post (deleting a post deletes its comments) and by the author of the
-    // comment it replies to (deleting a comment deletes its replies).
+    // vote or report it. A comment can be deleted by its author, by the
+    // author of the post (deleting a post deletes its comments), by the
+    // author of the comment it replies to (deleting a comment deletes its
+    // replies) and by the admins of the community.
     match /comments/{commentId} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.authorId == me();
-      allow update: if signedIn() && (
-          isOwner() || (onlyMyEntryIn('votes') && myVoteIsValid()));
-      allow delete: if signedIn() && (
+      allow read: if student();
+      allow create: if student() && request.resource.data.authorId == me()
+          && textUpTo('content', 2000);
+      allow update: if student() && (
+          (isOwner() && textUpTo('content', 2000))
+          || (onlyMyEntryIn('votes') && myVoteIsValid())
+          || onlyMyEntryIn('reports')
+          || (changed().hasOnly(['reports'])
+              && isAdminOfPost(resource.data.postId)));
+      allow delete: if student() && (
           resource.data.authorId == me()
           || get(/databases/$(database)/documents/posts/$(resource.data.postId))
               .data.authorId == me()
+          || isAdminOfPost(resource.data.postId)
           || (resource.data.get('parentId', null) is string
               && get(/databases/$(database)/documents/comments/$(resource.data.parentId))
                   .data.authorId == me()));
@@ -152,22 +198,25 @@ service cloud.firestore {
     // another user (recipientId). Only the recipient reads them and marks
     // them read.
     match /notifications/{notificationId} {
-      allow read: if signedIn() && resource.data.recipientId == me();
-      allow create: if signedIn() && request.resource.data.actorId == me();
-      allow update: if signedIn() && (
+      allow read: if student() && resource.data.recipientId == me();
+      allow create: if student() && request.resource.data.actorId == me();
+      allow update: if student() && (
           (resource.data.actorId == me()
               && request.resource.data.actorId == me())
           || (resource.data.recipientId == me()
               && changed().hasOnly(['isRead'])));
-      allow delete: if signedIn() && resource.data.recipientId == me();
+      allow delete: if student() && resource.data.recipientId == me();
     }
 
-    // reports/{postId_reporterId}: reports about posts. Users can only file
-    // their own; only the moderators read them (in the Firebase console).
+    // reports/{postId or commentId}_{reporterId}: what users reported and
+    // why. Users can only file their own; only the moderators read them
+    // (in the Firebase console).
     match /reports/{reportId} {
-      allow create, update: if signedIn()
+      allow create, update: if student()
           && request.resource.data.reporterId == me()
-          && reportId == request.resource.data.postId + '_' + me();
+          && textUpTo('details', 500)
+          && reportId == request.resource.data.get(
+              'commentId', request.resource.data.postId) + '_' + me();
       allow read, delete: if false;
     }
   }

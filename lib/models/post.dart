@@ -63,6 +63,7 @@ class Post {
 
   /// Hidden from everyone except its author and the community admins.
   bool get isHiddenByReports => reportCount >= hideAfterReports;
+
   /// Number shown between the vote arrows.
   int get score => votes + userVote;
 

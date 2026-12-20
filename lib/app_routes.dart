@@ -89,7 +89,6 @@ class AppRoutes {
     );
   }
 
-  /// "Members" on a community page -> join requests and roles (admins).
   /// Community page -> Reports (admins only).
   static Future<void> openReportedContent(
     BuildContext context,
@@ -103,6 +102,7 @@ class AppRoutes {
     );
   }
 
+  /// "Members" on a community page -> join requests and roles (admins).
   static Future<void> openMembers(BuildContext context, String communityId) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(

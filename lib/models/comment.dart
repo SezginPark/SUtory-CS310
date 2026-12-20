@@ -45,6 +45,7 @@ class Comment {
   /// Hidden from everyone except its author and the community admins
   /// (see `Post.hideAfterReports`).
   bool get isHiddenByReports => reportCount >= Post.hideAfterReports;
+
   /// The comment as a map for Firestore (`comments/{id}`). The id is the
   /// document id. Like posts, every user's vote is saved on its own under
   /// `votes.{userId}`, so votes are not in here.

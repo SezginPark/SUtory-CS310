@@ -2,7 +2,12 @@ import {initializeTestEnvironment, assertSucceeds, assertFails} from '@firebase/
 import {doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, query, where, writeBatch, deleteField, arrayUnion, arrayRemove, increment, serverTimestamp} from 'firebase/firestore';
 import fs from 'fs';
 const env = await initializeTestEnvironment({projectId:'demo-sutory', firestore:{rules:fs.readFileSync(new URL('../firestore.rules', import.meta.url),'utf8'), host:'127.0.0.1', port:8085}});
-const A=env.authenticatedContext('alice').firestore(), B=env.authenticatedContext('bob').firestore(), C=env.authenticatedContext('carol').firestore(), U=env.unauthenticatedContext().firestore();
+// Students with a verified university email, like after sign up.
+const student=(uid)=>env.authenticatedContext(uid,{email:uid+'@sabanciuniv.edu',email_verified:true}).firestore();
+const A=student('alice'), B=student('bob'), C=student('carol'), U=env.unauthenticatedContext().firestore();
+const N=env.authenticatedContext('newbie',{email:'newbie@sabanciuniv.edu',email_verified:false}).firestore();
+const G=env.authenticatedContext('gmail',{email:'someone@gmail.com',email_verified:true}).firestore();
+const D=env.authenticatedContext('dana',{email:'dana@alumni.sabanciuniv.edu',email_verified:true}).firestore();
 await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
   await setDoc(doc(d,'communities/c1'),{name:'C1',adminIds:['carol'],memberIds:['carol'],requestIds:[],memberCount:1});
   await setDoc(doc(d,'posts/p1'),{authorId:'alice',communityId:'c1',title:'t',content:'x',isPinned:false,isSolved:false,createdAt:new Date()});
@@ -62,6 +67,28 @@ await t('chat create', (async()=>{const b=writeBatch(A);b.set(doc(A,'chats/alice
 await t('chat list query', getDocs(query(collection(B,'chats'),where('userIds','array-contains','bob'))), true);
 await t('chat read by outsider', getDocs(collection(C,'chats/alice--bob/messages')), false);
 await t('message someone who blocked you', (async()=>{const b=writeBatch(A);b.set(doc(A,'chats/alice--carol/messages/m1'),{senderId:'alice',text:'hi',sentAt:serverTimestamp()});b.set(doc(A,'chats/alice--carol'),{userIds:['alice','carol'],lastText:'hi'},{merge:true});await b.commit();})(), false);
+// Only verified university accounts.
+await t('unverified reads posts', getDoc(doc(N,'posts/p2')), false);
+await t('unverified posts', setDoc(doc(N,'posts/n1'),{authorId:'newbie',communityId:'c1',title:'a',content:'b'}), false);
+await t('unverified writes own profile (sign up)', setDoc(doc(N,'users/newbie'),{username:'newbie'}), true);
+await t('gmail posts', setDoc(doc(G,'posts/g1'),{authorId:'gmail',communityId:'c1',title:'a',content:'b'}), false);
+await t('alumni posts', setDoc(doc(D,'posts/d1'),{authorId:'dana',communityId:'c1',title:'a',content:'b'}), true);
+// Length limits.
+await t('post title too long', setDoc(doc(B,'posts/long'),{authorId:'bob',communityId:'c1',title:'x'.repeat(101),content:'b'}), false);
+await t('comment too long', setDoc(doc(B,'comments/long'),{authorId:'bob',postId:'p2',content:'x'.repeat(2001)}), false);
+await t('bio too long', setDoc(doc(A,'users/alice'),{bio:'x'.repeat(161)},{merge:true}), false);
+// Reports and moderation (carol is the admin of c1; p2 is bob's post in c1).
+await t('alice reports bob post', updateDoc(doc(A,'posts/p2'),{'reports.alice':'spam'}), true);
+await t('alice reports as carol', updateDoc(doc(A,'posts/p2'),{'reports.carol':'spam'}), false);
+await t('non-admin clears reports', updateDoc(doc(A,'posts/p2'),{reports:deleteField()}), false);
+await t('admin clears reports', updateDoc(doc(C,'posts/p2'),{reports:deleteField()}), true);
+await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'comments/k3'),{authorId:'bob',postId:'p2',content:'mean',parentId:null});});
+await t('alice reports bob comment', updateDoc(doc(A,'comments/k3'),{'reports.alice':'harassment'}), true);
+await t('comment report doc', setDoc(doc(A,'reports/k3_alice'),{postId:'p2',commentId:'k3',reporterId:'alice',reason:'harassment',details:''}), true);
+await t('comment report wrong id', setDoc(doc(A,'reports/p2_alice_x'),{postId:'p2',commentId:'k3',reporterId:'alice'}), false);
+await t('admin removes bob comment', deleteDoc(doc(C,'comments/k3')), true);
+await t('non-admin removes bob post', deleteDoc(doc(A,'posts/p2')), false);
+await t('admin removes bob post', deleteDoc(doc(C,'posts/p2')), true);
 await t('unknown collection', setDoc(doc(A,'other/x'),{a:1}), false);
 console.log(`passed ${ok}, failed ${bad}`);
 await env.cleanup(); process.exit(bad?1:0);
