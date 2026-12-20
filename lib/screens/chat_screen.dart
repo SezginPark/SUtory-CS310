@@ -11,6 +11,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
+import '../widgets/dialogs/block_user_dialog.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/user_avatar.dart';
 
@@ -100,6 +101,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final AppState state = AppStateScope.of(context);
     final AppUser other = state.userById(widget.otherUserId);
     final AppPalette p = context.palette;
+    final bool blocked = state.isBlocked(other.id);
 
     return Scaffold(
       appBar: AppBar(
@@ -170,6 +172,30 @@ class _ChatScreenState extends State<ChatScreen> {
                       },
                 ),
               ),
+              if (blocked)
+                Container(
+                  key: const ValueKey<String>('chat-blocked'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: p.border)),
+                  ),
+                  child: Column(
+                    children: <Widget>[
+                      Text(
+                        'You blocked ${other.handle}. Unblock them to send '
+                        'messages.',
+                        style: context.text.bodyMuted,
+                        textAlign: TextAlign.center,
+                      ),
+                      TextButton(
+                        onPressed: () => toggleBlockUser(context, other),
+                        child: const Text('Unblock'),
+                      ),
+                    ],
+                  ),
+                )
+              else ...<Widget>[
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -215,6 +241,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ),
               ),
+              ],
             ],
           ),
         ),

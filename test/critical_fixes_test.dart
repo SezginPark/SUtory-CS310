@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sutory/models/app_notification.dart';
 import 'package:sutory/models/app_user.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/post.dart';
+import 'package:sutory/screens/user_profile_screen.dart';
 import 'package:sutory/state/app_state.dart';
 
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_post_service.dart';
-import 'widget_test.dart' show pumpApp;
+import 'widget_test.dart'
+    show logIn, pumpApp, showAllCommunities, tapName, tapVisible;
 
-/// Reports that are saved, karma from votes and "Forgot password?".
+/// Reports that are saved, karma from votes, "Forgot password?" and
+/// blocking users.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
@@ -46,11 +50,15 @@ void main() {
     createdAt: now,
   );
 
+  late FakeUserService users;
+
   setUp(() {
     service = FakePostService();
+    users = FakeUserService(<AppUser>[me, other]);
     state = AppState(
       now: now,
       postService: service,
+      userService: users,
       loadUser: (String id) async => id == other.id ? other : null,
     );
   });
@@ -163,6 +171,109 @@ void main() {
 
       expect(auth.passwordResetsSent, isEmpty);
       expect(find.text('Reset your password'), findsOneWidget);
+    });
+  });
+
+  group('blocking', () {
+    test('hides the blocked user\'s posts, comments and notifications', () async {
+      await service.savePost(postBy('fs_p1', other.id));
+      final Post mine = postBy('fs_mine', me.id);
+      await service.savePost(mine);
+      await service.saveComment(
+        Comment(
+          id: 'fs_c1',
+          postId: 'fs_mine',
+          authorId: other.id,
+          content: 'Hi',
+          createdAt: now,
+        ),
+      );
+      await service.sendNotification(
+        me.id,
+        AppNotification(
+          id: 'n1',
+          type: NotificationType.comment,
+          actorId: other.id,
+          createdAt: now,
+          postId: 'fs_mine',
+          commentId: 'fs_c1',
+        ),
+      );
+      state.connectUser(me);
+      await settle();
+      expect(state.postById('fs_p1'), isNotNull);
+      expect(state.posts().map((Post p) => p.id), contains('fs_p1'));
+      expect(state.commentsForPost('fs_mine'), hasLength(1));
+      expect(state.notifications, hasLength(1));
+
+      state.setBlocked(other.id, blocked: true);
+      await settle();
+      expect(state.isBlocked(other.id), isTrue);
+      expect(users.blocked[me.id], <String>[other.id]);
+      expect(state.posts().map((Post p) => p.id), isNot(contains('fs_p1')));
+      expect(state.postsBy(other.id), isEmpty);
+      expect(state.commentsForPost('fs_mine'), isEmpty);
+      expect(state.commentCount('fs_mine'), 0);
+      expect(state.notifications, isEmpty);
+      expect(state.blockedUsers.map((AppUser u) => u.id), <String>[other.id]);
+
+      state.setBlocked(other.id, blocked: false);
+      await settle();
+      expect(users.blocked[me.id], isEmpty);
+      expect(state.posts().map((Post p) => p.id), contains('fs_p1'));
+      expect(state.commentsForPost('fs_mine'), hasLength(1));
+    });
+
+    test('the block list is loaded at login', () async {
+      users.blocked[me.id] = <String>[other.id];
+      state.connectUser(me);
+      await settle();
+      expect(state.isBlocked(other.id), isTrue);
+    });
+
+    test('users cannot block themselves', () async {
+      state.connectUser(me);
+      await settle();
+      state.setBlocked(me.id, blocked: true);
+      expect(state.isBlocked(me.id), isFalse);
+    });
+
+    testWidgets('block from a profile and unblock in Settings', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester);
+      await logIn(tester);
+      await showAllCommunities(tester);
+      await tapName(tester, '@calc_dealer');
+      expect(find.byType(UserProfileScreen), findsOneWidget);
+      expect(find.text('Message'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block @calc_dealer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Block @calc_dealer?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Block'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey<String>('blocked-notice')), findsOne);
+      expect(find.text('Message'), findsNothing);
+      expect(find.text('Anyone selling a used calculator?'), findsNothing);
+
+      // Unblock from Settings -> Blocked users.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Anyone selling a used calculator?'), findsNothing);
+      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Blocked users'));
+      expect(find.text('@calc_dealer'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Unblock'));
+      await tester.pumpAndSettle();
+      expect(find.text('@calc_dealer'), findsNothing);
+      expect(find.textContaining('You have not blocked anyone'), findsOne);
     });
   });
 }

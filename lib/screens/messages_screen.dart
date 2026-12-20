@@ -62,7 +62,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   if (!snapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  final List<Conversation> chats = snapshot.data!;
+                  // Chats with blocked users are hidden.
+                  final List<Conversation> chats = <Conversation>[
+                    for (final Conversation chat in snapshot.data!)
+                      if (!state.isBlocked(chat.otherUserId(me))) chat,
+                  ];
                   if (chats.isEmpty) {
                     return const EmptyState(
                       icon: Icons.forum_outlined,

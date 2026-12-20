@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth_gate.dart';
+import 'screens/blocked_users_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/community_form_screen.dart';
 import 'screens/community_screen.dart';
@@ -103,6 +104,15 @@ class AppRoutes {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
+  /// Settings -> Blocked users.
+  static Future<void> openBlockedUsers(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => const BlockedUsersScreen(),
       ),
     );
   }

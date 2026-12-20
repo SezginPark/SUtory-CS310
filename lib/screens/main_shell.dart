@@ -271,7 +271,13 @@ class _MessagesButtonState extends State<_MessagesButton> {
       builder:
           (BuildContext context, AsyncSnapshot<List<Conversation>> snapshot) {
             final int unread = (snapshot.data ?? const <Conversation>[])
-                .where((Conversation chat) => chat.isUnreadFor(widget.userId))
+                .where(
+                  (Conversation chat) =>
+                      chat.isUnreadFor(widget.userId) &&
+                      !AppStateScope.of(context).isBlocked(
+                        chat.otherUserId(widget.userId),
+                      ),
+                )
                 .length;
             return IconButton(
               tooltip: 'Messages',

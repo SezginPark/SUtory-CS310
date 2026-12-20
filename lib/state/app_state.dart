@@ -90,6 +90,9 @@ class AppState extends ChangeNotifier {
   /// Notification types the user turned off in the notification settings.
   Set<NotificationType> _mutedNotificationTypes = <NotificationType>{};
 
+  /// Users the current user blocked (see [setBlocked]).
+  Set<String> _blockedUserIds = <String>{};
+
   /// Ids of the posts the current user saved, most recently saved first.
   List<String> _savedPostIds = <String>[];
 
@@ -191,6 +194,7 @@ class AppState extends ChangeNotifier {
     if (service == null) return;
     _savedPostIds = <String>[];
     _mutedNotificationTypes = <NotificationType>{};
+    _blockedUserIds = <String>{};
     _events = <ClubEvent>[
       for (final ClubEvent event in _events) event.copyWith(isGoing: false),
     ];
@@ -216,6 +220,11 @@ class AppState extends ChangeNotifier {
           for (final String name in library.mutedNotificationTypes)
             if (types[name] case final NotificationType type) type,
         };
+        _blockedUserIds = <String>{
+          ..._blockedUserIds,
+          ...library.blockedUserIds,
+        };
+        _loadAuthors(library.blockedUserIds);
         notifyListeners();
       } catch (error) {
         _onRemoteError(error);
@@ -503,6 +512,7 @@ class AppState extends ChangeNotifier {
   /// nothing is known yet, so posts are hidden until they arrive; a post
   /// whose community no longer exists stays visible.
   bool canSeePost(Post post) {
+    if (isBlocked(post.authorId)) return false;
     final Community? community = communityById(post.communityId);
     if (community == null) return _communitiesStatus == LoadStatus.ready;
     return community.canSeePosts;
@@ -1087,6 +1097,33 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the current user blocked [userId].
+  bool isBlocked(String userId) => _blockedUserIds.contains(userId);
+
+  /// The users the current user blocked, for Settings -> Blocked users.
+  List<AppUser> get blockedUsers => <AppUser>[
+    for (final String id in _blockedUserIds) userById(id),
+  ];
+
+  /// Blocks [userId], or unblocks them. A blocked user's posts, comments,
+  /// notifications and chat are hidden, and the security rules stop them
+  /// from sending the current user messages. The user's own account
+  /// cannot be blocked.
+  void setBlocked(String userId, {required bool blocked}) {
+    if (userId == currentUserId || isBlocked(userId) == blocked) return;
+    _blockedUserIds = blocked
+        ? <String>{..._blockedUserIds, userId}
+        : <String>{
+            for (final String id in _blockedUserIds)
+              if (id != userId) id,
+          };
+    _saveLibrary(
+      (UserService service, String uid) =>
+          service.setBlocked(uid, userId, blocked),
+    );
+    notifyListeners();
+  }
+
   /// Karma of a user, like on Reddit: the upvotes minus the downvotes on
   /// all their posts and comments. The sample users also keep their
   /// starting karma.
@@ -1208,7 +1245,7 @@ class AppState extends ChangeNotifier {
   List<Comment> commentsForPost(String postId) {
     final List<Comment> all = <Comment>[
       for (final Comment comment in _comments)
-        if (comment.postId == postId) comment,
+        if (comment.postId == postId && !isBlocked(comment.authorId)) comment,
     ]..sort((Comment a, Comment b) => a.createdAt.compareTo(b.createdAt));
 
     final List<Comment> ordered = <Comment>[];
@@ -1230,7 +1267,9 @@ class AppState extends ChangeNotifier {
   }
 
   int commentCount(String postId) {
-    return _comments.where((Comment c) => c.postId == postId).length;
+    return _comments
+        .where((Comment c) => c.postId == postId && !isBlocked(c.authorId))
+        .length;
   }
 
   /// Comments written by the current user, newest first.
@@ -1247,6 +1286,7 @@ class AppState extends ChangeNotifier {
 
   bool _canSeeComment(Comment comment) {
     if (isOwnComment(comment)) return true;
+    if (isBlocked(comment.authorId)) return false;
     final Post? post = postById(comment.postId);
     return post == null || canSeePost(post);
   }
@@ -1350,6 +1390,7 @@ class AppState extends ChangeNotifier {
     return <AppNotification>[
       for (final AppNotification notification in _notifications)
         if (_targetExists(notification) &&
+            !isBlocked(notification.actorId) &&
             isNotificationTypeEnabled(notification.type))
           notification,
     ]..sort(

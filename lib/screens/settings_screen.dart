@@ -103,6 +103,19 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => AppRoutes.openNotificationSettings(context),
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+              _SettingsGroup(
+                child: ListTile(
+                  leading: const Icon(Icons.block_rounded),
+                  title: const Text('Blocked users'),
+                  subtitle: Text(
+                    'People whose posts and messages you do not see.',
+                    style: context.text.meta,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => AppRoutes.openBlockedUsers(context),
+                ),
+              ),
               const SizedBox(height: AppSpacing.xl),
               const _SectionLabel('Account'),
               _SettingsGroup(
