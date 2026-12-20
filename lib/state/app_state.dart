@@ -3,7 +3,6 @@ import 'dart:math' show pow;
 
 import 'package:flutter/foundation.dart';
 
-import '../data/sample_data.dart';
 import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/club_event.dart';
@@ -17,6 +16,8 @@ import '../services/community_service.dart';
 import '../services/post_service.dart';
 import '../services/push_service.dart';
 import '../services/user_service.dart';
+import '../utils/turkish_text.dart';
+import 'initial_data.dart';
 import '../utils/app_admin.dart';
 
 /// How a list of posts is ordered.
@@ -55,14 +56,14 @@ enum SearchFilter {
 /// The single source of truth for the UI. Widgets read it through
 /// `AppStateScope.of(context)` and rebuild when [notifyListeners] is called.
 ///
-/// It starts with the sample data. When the app has a [PostService] and a
-/// user logs in ([connectUser]), the posts and comments in Firestore are
-/// added and kept up to date, and the user's new posts, comments and votes
-/// are saved there. Without a [PostService] (in the tests) everything stays
-/// in memory.
+/// The app starts empty. When a user logs in ([connectUser]), the
+/// communities, events, posts, comments and notifications are loaded from
+/// Firestore and kept up to date, and the user's changes are saved there.
+/// Tests run without Firebase: they pass their own data ([InitialData])
+/// and everything stays in memory.
 class AppState extends ChangeNotifier {
   AppState({
-    DateTime? now,
+    InitialData initialData = const InitialData(),
     PostService? postService,
     CommunityService? communityService,
     PushService? pushService,
@@ -72,15 +73,18 @@ class AppState extends ChangeNotifier {
        _communityService = communityService,
        _pushService = pushService,
        _userService = userService,
-       _loadUser = loadUser {
-    final DateTime start = now ?? DateTime.now();
-    _users = SampleData.users();
-    _communities = SampleData.communities();
-    _posts = SampleData.posts(start);
-    _comments = SampleData.comments(start);
-    _events = SampleData.events(start);
-    _notifications = SampleData.notifications(start);
+       _loadUser = loadUser,
+       _placeholderUserId = initialData.currentUserId {
+    _users = List<AppUser>.of(initialData.users);
+    _communities = List<Community>.of(initialData.communities);
+    _posts = List<Post>.of(initialData.posts);
+    _comments = List<Comment>.of(initialData.comments);
+    _events = List<ClubEvent>.of(initialData.events);
+    _notifications = List<AppNotification>.of(initialData.notifications);
   }
+
+  /// Id of the current user until a real user logs in ([connectUser]).
+  final String _placeholderUserId;
 
   late List<AppUser> _users;
   late List<Community> _communities;
@@ -165,7 +169,12 @@ class AppState extends ChangeNotifier {
 
   /// Id of the current user: the Firebase id after [connectUser],
   /// otherwise the placeholder user of the sample data.
-  String get currentUserId => _userId ?? SampleData.currentUserId;
+  String get currentUserId => _userId ?? _placeholderUserId;
+
+  /// Whether the posts are still loading from Firestore after login (the
+  /// feed shows a spinner instead of "no posts").
+  bool get postsLoading => isConnected && _postService != null && !_postsLoaded;
+  bool _postsLoaded = false;
 
   /// Whether posts and comments are read from and saved to Firestore.
   bool get isConnected => _userId != null;
@@ -190,6 +199,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _postsLoaded = false;
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
@@ -334,6 +344,7 @@ class AppState extends ChangeNotifier {
   /// New list of posts from Firestore. It replaces the earlier Firestore
   /// posts; the sample posts stay.
   void _onRemotePosts(List<Post> remote) {
+    _postsLoaded = true;
     final Set<String> ids = <String>{for (final Post post in remote) post.id};
     _posts = <Post>[
       ...remote,
@@ -505,6 +516,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _communitiesSubscription?.cancel();
+    _eventsSubscription?.cancel();
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
@@ -544,7 +556,7 @@ class AppState extends ChangeNotifier {
       for (final AppUser user in _users)
         // The communities still use the sample user's id for the current
         // user, so that entry gets the real name too.
-        if (user.id == currentUserId || user.id == SampleData.currentUserId)
+        if (user.id == currentUserId || user.id == _placeholderUserId)
           user.copyWith(username: username, email: email)
         else
           user,
@@ -561,7 +573,7 @@ class AppState extends ChangeNotifier {
   }) async {
     _users = <AppUser>[
       for (final AppUser user in _users)
-        if (user.id == currentUserId || user.id == SampleData.currentUserId)
+        if (user.id == currentUserId || user.id == _placeholderUserId)
           user.copyWith(bio: bio, photo: photo)
         else
           user,
@@ -736,11 +748,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Whether a community already uses this name (case is ignored).
+  /// Whether a community already uses this name (case is ignored, with
+  /// the Turkish rules, so "MÜZİK" and "Müzik" are the same name).
   bool isCommunityNameTaken(String name) {
-    final String wanted = name.trim().toLowerCase();
+    final String wanted = TurkishText.lower(name.trim());
     return _communities.any(
-      (Community community) => community.name.toLowerCase() == wanted,
+      (Community community) => TurkishText.lower(community.name) == wanted,
     );
   }
 
@@ -864,6 +877,7 @@ class AppState extends ChangeNotifier {
 
   final CommunityService? _communityService;
   StreamSubscription<List<Community>>? _communitiesSubscription;
+  StreamSubscription<List<ClubEvent>>? _eventsSubscription;
 
   /// Whether the communities are loading, ready or failed to load. Without
   /// a [CommunityService] (in the tests) they are always ready.
@@ -879,33 +893,18 @@ class AppState extends ChangeNotifier {
   CommunityService? get _connectedCommunityService =>
       isConnected ? _communityService : null;
 
-  /// Starts loading the communities from Firestore for [userId]. If the
-  /// database has no communities yet, the sample communities are added
-  /// first. From then on every change (a new member, a Join on another
-  /// phone) replaces the list.
+  /// Starts loading the communities and the club events from Firestore
+  /// for [userId]. From then on every change (a new member, a Join or an
+  /// "I'm going" on another phone) replaces the lists.
   void _connectCommunities(String userId) {
     final CommunityService? service = _communityService;
     if (service == null) return;
     _communitiesSubscription?.cancel();
-    _communitiesSubscription = null;
+    _eventsSubscription?.cancel();
     _communities = <Community>[];
+    _events = <ClubEvent>[];
     _communitiesStatus = LoadStatus.loading;
     _communitiesError = null;
-    unawaited(_startCommunities(service, userId));
-  }
-
-  Future<void> _startCommunities(
-    CommunityService service,
-    String userId,
-  ) async {
-    try {
-      await service.seedIfEmpty(_seedCommunities(userId));
-    } catch (error) {
-      if (!_disposed && _userId == userId) _onCommunitiesError(error);
-      return;
-    }
-    // Another user may have logged in while the seed was running.
-    if (_disposed || _userId != userId) return;
     _communitiesSubscription = service.watchCommunities(userId: userId).listen((
       List<Community> communities,
     ) {
@@ -914,6 +913,12 @@ class AppState extends ChangeNotifier {
       _communitiesError = null;
       notifyListeners();
     }, onError: _onCommunitiesError);
+    _eventsSubscription = service.watchEvents(userId: userId).listen((
+      List<ClubEvent> events,
+    ) {
+      _events = events;
+      notifyListeners();
+    }, onError: _onRemoteError);
   }
 
   void _onCommunitiesError(Object error) {
@@ -931,36 +936,6 @@ class AppState extends ChangeNotifier {
     if (userId == null || _communityService == null) return;
     _connectCommunities(userId);
     notifyListeners();
-  }
-
-  /// The sample communities, as the first data of a new database. The user
-  /// who fills the database takes the place of the sample user, so they
-  /// can try the admin features (for example accepting join requests).
-  List<Community> _seedCommunities(String userId) {
-    String swap(String id) => id == SampleData.currentUserId ? userId : id;
-    return <Community>[
-      for (final Community community in SampleData.communities())
-        Community(
-          id: community.id,
-          name: community.name,
-          description: community.description,
-          memberCount: community.memberCount,
-          isOfficial: community.isOfficial,
-          isPrivate: community.isPrivate,
-          adminIds: <String>[
-            for (final String id in community.adminIds) swap(id),
-          ],
-          memberIds: <String>[
-            for (final String id in community.memberIds) swap(id),
-            if (community.isAdmin(SampleData.currentUserId) &&
-                !community.memberIds.contains(SampleData.currentUserId))
-              userId,
-          ],
-          requestIds: <String>[
-            for (final String id in community.requestIds) swap(id),
-          ],
-        ),
-    ];
   }
 
   /// Saves a change of a community without waiting for it. The screen
@@ -997,14 +972,19 @@ class AppState extends ChangeNotifier {
     required DateTime startsAt,
   }) {
     if (!isAdminOf(communityId)) return null;
+    final CommunityService? service = _connectedCommunityService;
     final ClubEvent event = ClubEvent(
-      id: 'e_new_${_nextId++}',
+      id: service?.newEventId() ?? 'e_new_${_nextId++}',
       communityId: communityId,
       title: title.trim(),
       place: place.trim(),
       startsAt: startsAt,
     );
     _events = <ClubEvent>[..._events, event];
+    _saveCommunity(
+      (CommunityService service) =>
+          service.addEvent(event, creatorId: currentUserId),
+    );
     notifyListeners();
     return event;
   }
@@ -1021,6 +1001,11 @@ class AppState extends ChangeNotifier {
     _saveLibrary(
       (UserService service, String uid) =>
           service.setGoing(uid, eventId, going),
+    );
+    // The event counts everyone who is going, so others see the number.
+    _saveCommunity(
+      (CommunityService service) =>
+          service.setGoing(eventId, currentUserId, going),
     );
     notifyListeners();
   }
@@ -1314,7 +1299,7 @@ class AppState extends ChangeNotifier {
     };
     return byId.values.toList()..sort(
       (AppUser a, AppUser b) =>
-          a.username.toLowerCase().compareTo(b.username.toLowerCase()),
+          TurkishText.fold(a.username).compareTo(TurkishText.fold(b.username)),
     );
   }
 
@@ -1895,9 +1880,11 @@ class AppState extends ChangeNotifier {
   // -------------------------------------------------------------- search
 
   /// Posts whose title, content, community or author matches [query].
-  /// An empty query returns every post, newest first.
+  /// Case and the marks of Turkish letters are ignored, so "sukru" finds
+  /// "Şükrü" (see [TurkishText.fold]). An empty query returns every post,
+  /// newest first.
   List<Post> searchPosts(String query) {
-    final String q = query.trim().toLowerCase();
+    final String q = TurkishText.fold(query.trim());
     final List<Post> result = <Post>[
       for (final Post post in _posts)
         if (canSeePost(post) && (q.isEmpty || _postMatches(post, q))) post,
@@ -1906,14 +1893,15 @@ class AppState extends ChangeNotifier {
     return result;
   }
 
-  /// Communities whose name or description matches [query].
+  /// Communities whose name or description matches [query], ignoring
+  /// case and the marks of Turkish letters.
   List<Community> searchCommunities(String query) {
-    final String q = query.trim().toLowerCase();
+    final String q = TurkishText.fold(query.trim());
     return <Community>[
       for (final Community community in _communities)
         if (q.isEmpty ||
-            community.displayName.toLowerCase().contains(q) ||
-            community.description.toLowerCase().contains(q))
+            TurkishText.fold(community.displayName).contains(q) ||
+            TurkishText.fold(community.description).contains(q))
           community,
     ];
   }
@@ -1921,10 +1909,10 @@ class AppState extends ChangeNotifier {
   bool _postMatches(Post post, String q) {
     final String community = communityById(post.communityId)?.displayName ?? '';
     final String author = userById(post.authorId).username;
-    return post.title.toLowerCase().contains(q) ||
-        post.content.toLowerCase().contains(q) ||
-        community.toLowerCase().contains(q) ||
-        author.toLowerCase().contains(q);
+    return TurkishText.fold(post.title).contains(q) ||
+        TurkishText.fold(post.content).contains(q) ||
+        TurkishText.fold(community).contains(q) ||
+        TurkishText.fold(author).contains(q);
   }
 
   // ------------------------------------------------------------ trending

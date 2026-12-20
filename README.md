@@ -65,9 +65,11 @@ The tests use fake services, so they do not need Firebase or an internet connect
 The app uses the Firebase project `sutory-cs310`:
 
 - **Firebase Authentication** with email and password, for sign up, login and logout.
+- The app has no built-in data: everything it shows (communities, posts, comments, events, users) is loaded from Firestore after login.
 - **Cloud Firestore** for the data:
   - `users/{uid}`: profile (username, email, join date, karma), the phone's push notification token, the user's saved posts (`savedPostIds`) and the events they are going to (`goingEventIds`).
-  - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. If the database is empty, the app adds the starting communities the first time someone logs in, and that user becomes the admin of the sample clubs. A community a student creates also stores `createdBy`; its creator is the first member and admin.
+  - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. A community a student creates also stores `createdBy`; its creator is the first member and admin.
+  - `events/{id}`: club events (community, title, place, start time, `createdBy`) and `goingIds`, the users who are going. Only the club's admins create them.
   - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id. A photo added to a post is made smaller on the phone and saved inside the post, so no paid Firebase Storage is needed.
   - `notifications/{id}`: notifications for comments, replies and upvotes.
   - `chats/{uid1--uid2}` and `chats/{id}/messages/{id}`: private messages between two users.
