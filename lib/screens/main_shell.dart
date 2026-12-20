@@ -16,6 +16,9 @@ import '../widgets/app_search_field.dart';
 import '../widgets/christmas_decorations.dart';
 import '../widgets/create_sheet.dart';
 import '../widgets/dialogs/join_with_link_dialog.dart';
+import '../state/auth_controller.dart';
+import 'admin_screen.dart';
+import 'banned_screen.dart';
 import 'communities_screen.dart';
 import 'home_feed_screen.dart';
 import 'profile_screen.dart';
@@ -111,6 +114,16 @@ class _MainShellState extends State<MainShell> {
     final int index = state.tabIndex;
     final bool christmas = SettingsScope.of(context).snowEnabled;
 
+    // Banned while using the app: only Log out is left.
+    if (state.isBanned(state.currentUserId) && !state.isModerator) {
+      return BannedScreen(
+        onLogOut: () async {
+          await context.read<AuthController>().signOut();
+          if (context.mounted) AppRoutes.logOut(context);
+        },
+      );
+    }
+
     return PopScope(
       // While searching, the back button only closes the search.
       canPop: !_isSearching,
@@ -189,7 +202,11 @@ class _MainShellState extends State<MainShell> {
           child: IndexedStack(
             index: _isSearching ? 3 : index,
             children: <Widget>[
-              const HomeFeedScreen(),
+              // The admin's Home is the Admin panel with the reports.
+              if (state.isModerator)
+                const AdminScreen()
+              else
+                const HomeFeedScreen(),
               const CommunitiesScreen(),
               const ProfileScreen(),
               SearchScreen(query: _searchController.text),
@@ -274,9 +291,9 @@ class _MessagesButtonState extends State<_MessagesButton> {
                 .where(
                   (Conversation chat) =>
                       chat.isUnreadFor(widget.userId) &&
-                      !AppStateScope.of(context).isBlocked(
-                        chat.otherUserId(widget.userId),
-                      ),
+                      !AppStateScope.of(
+                        context,
+                      ).isBlocked(chat.otherUserId(widget.userId)),
                 )
                 .length;
             return IconButton(

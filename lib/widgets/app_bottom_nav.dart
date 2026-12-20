@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../state/app_state.dart';
+import '../state/app_state_scope.dart';
 import '../theme/app_theme.dart';
 
 /// The bottom navigation bar: Home, Communities, Create and Profile, like
@@ -7,6 +9,9 @@ import '../theme/app_theme.dart';
 /// post or a new community) through [onCreate]. Search is the search box
 /// at the top of the main shell. Used by the main shell and by the
 /// community page.
+///
+/// For the app moderators the first tab is the Admin panel instead of
+/// Home, with the number of open reports in a red badge.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     super.key,
@@ -27,8 +32,20 @@ class AppBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
   final VoidCallback onCreate;
 
+  static Widget _withBadge(BuildContext context, Widget icon, int count) {
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text(count > 9 ? '9+' : '$count'),
+      backgroundColor: context.palette.error,
+      textColor: Colors.white,
+      child: icon,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final AppState state = AppStateScope.of(context);
+    final int reports = state.isModerator ? state.moderationQueue.length : 0;
     final int selectedItem = currentIndex >= _createItem
         ? currentIndex + 1
         : currentIndex;
@@ -47,23 +64,38 @@ class AppBottomNav extends StatelessWidget {
             onTap(item > _createItem ? item - 1 : item);
           }
         },
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
+        items: <BottomNavigationBarItem>[
+          if (state.isModerator)
+            BottomNavigationBarItem(
+              icon: _withBadge(
+                context,
+                const Icon(Icons.admin_panel_settings_outlined),
+                reports,
+              ),
+              activeIcon: _withBadge(
+                context,
+                const Icon(Icons.admin_panel_settings_rounded),
+                reports,
+              ),
+              label: 'Admin',
+            )
+          else
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+          const BottomNavigationBarItem(
             icon: Icon(Icons.groups_outlined),
             activeIcon: Icon(Icons.groups_rounded),
             label: 'Communities',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.add_circle_outline_rounded),
             label: 'Create',
             tooltip: 'Create',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(Icons.person_outline),
             activeIcon: Icon(Icons.person_rounded),
             label: 'Profile',

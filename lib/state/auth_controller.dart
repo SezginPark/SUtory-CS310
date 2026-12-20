@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
 import '../services/user_service.dart';
+import '../utils/app_admin.dart';
 
 /// Where the user is in the login flow.
 enum AuthStatus {
@@ -20,6 +21,10 @@ enum AuthStatus {
 
   /// Signed in and verified, with the profile loaded: show the app.
   signedIn,
+
+  /// Signed in, but an app moderator banned this account: the app shows
+  /// only a message and Log out.
+  banned,
 
   /// Signed in, but the profile could not be loaded (e.g. no internet).
   error,
@@ -133,7 +138,8 @@ class AuthController extends ChangeNotifier {
       _setStatus(AuthStatus.signedOut);
       return;
     }
-    if (!account.emailVerified) {
+    // The admin account's address has no mailbox, so it is never verified.
+    if (!account.emailVerified && !AppAdmin.isAdminEmail(account.email)) {
       _setStatus(AuthStatus.needsVerification);
       return;
     }
@@ -142,6 +148,13 @@ class AuthController extends ChangeNotifier {
 
     _setStatus(AuthStatus.loading);
     try {
+      if (!AppAdmin.isAdminEmail(account.email) &&
+          await _userService.isBanned(account.uid)) {
+        if (_account?.uid != account.uid) return;
+        _profile = null;
+        _setStatus(AuthStatus.banned);
+        return;
+      }
       AppUser? profile = await _userService.getUser(account.uid);
       if (profile == null) {
         profile = _newProfile(account);

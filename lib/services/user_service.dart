@@ -80,6 +80,19 @@ abstract class UserService {
 
   /// Hides the post for the user ("Hide post"), or shows it again.
   Future<void> setPostHidden(String uid, String postId, bool hidden);
+
+  /// The ids of the banned users (`bans/{uid}`), kept up to date. A banned
+  /// user cannot use the app and their posts and comments are hidden.
+  Stream<Set<String>> watchBannedUserIds();
+
+  /// Whether [uid] is banned. Asked once at login.
+  Future<bool> isBanned(String uid);
+
+  /// An app moderator ([byUid]) bans [uid], or lifts the ban.
+  Future<void> setBanned(String uid, bool banned, {required String byUid});
+
+  /// Every profile, for the Users list of the Admin panel.
+  Stream<List<AppUser>> watchAllUsers();
 }
 
 /// [UserService] backed by the `users` collection in Cloud Firestore.
@@ -159,6 +172,56 @@ class FirestoreUserService implements UserService {
   @override
   Future<void> setPostHidden(String uid, String postId, bool hidden) {
     return _setInList(uid, 'hiddenPostIds', postId, hidden);
+  }
+
+  CollectionReference<Map<String, dynamic>> get _bans =>
+      (_firestoreOverride ?? FirebaseFirestore.instance).collection('bans');
+
+  @override
+  Stream<Set<String>> watchBannedUserIds() {
+    return _bans.snapshots().map(
+      (QuerySnapshot<Map<String, dynamic>> snapshot) => <String>{
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+            in snapshot.docs)
+          doc.id,
+      },
+    );
+  }
+
+  @override
+  Future<bool> isBanned(String uid) async {
+    final DocumentSnapshot<Map<String, dynamic>> doc = await _bans
+        .doc(uid)
+        .get();
+    return doc.exists;
+  }
+
+  @override
+  Future<void> setBanned(String uid, bool banned, {required String byUid}) {
+    if (!banned) return _bans.doc(uid).delete();
+    return _bans.doc(uid).set(<String, Object?>{
+      'bannedBy': byUid,
+      'bannedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Stream<List<AppUser>> watchAllUsers() {
+    return _users.snapshots().map(
+      (QuerySnapshot<Map<String, dynamic>> snapshot) => <AppUser>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+            in snapshot.docs)
+          AppUser.fromMap(doc.id, _withJoinedAt(doc.data())),
+      ],
+    );
+  }
+
+  /// Firestore returns dates as Timestamps; the model expects DateTime.
+  static Map<String, dynamic> _withJoinedAt(Map<String, dynamic> data) {
+    final Map<String, dynamic> map = Map<String, dynamic>.of(data);
+    final Object? joinedAt = map['joinedAt'];
+    if (joinedAt is Timestamp) map['joinedAt'] = joinedAt.toDate();
+    return map;
   }
 
   /// Adds [id] to the end of the list field, or removes it. Only that one

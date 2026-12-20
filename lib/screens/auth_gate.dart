@@ -9,6 +9,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/responsive_center.dart';
+import 'banned_screen.dart';
 import 'login_screen.dart';
 import 'verify_email_screen.dart';
 
@@ -55,6 +56,9 @@ class _AuthGateState extends State<AuthGate> {
         return const LoginScreen();
       case AuthStatus.needsVerification:
         return const VerifyEmailScreen();
+      case AuthStatus.banned:
+        _openedMain = false;
+        return BannedScreen(onLogOut: auth.signOut);
       case AuthStatus.error:
         return _ProfileError(
           message: auth.errorMessage ?? 'Something went wrong.',

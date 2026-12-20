@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import '../widgets/dialogs/ban_user_dialog.dart';
 import '../widgets/dialogs/report_post_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/responsive_center.dart';
@@ -43,7 +44,7 @@ class ModerationScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   children: <Widget>[
                     for (final ReportedItem item in items)
-                      _ReportedItemCard(
+                      ReportedItemCard(
                         key: ValueKey<String>('moderation-${item.targetId}'),
                         item: item,
                       ),
@@ -55,9 +56,10 @@ class ModerationScreen extends StatelessWidget {
   }
 }
 
-/// One reported post or comment with Remove and Dismiss.
-class _ReportedItemCard extends StatelessWidget {
-  const _ReportedItemCard({super.key, required this.item});
+/// One reported post or comment with Dismiss, Ban (the author) and
+/// Remove. Used on the Moderation page and on the Admin panel.
+class ReportedItemCard extends StatelessWidget {
+  const ReportedItemCard({super.key, required this.item});
 
   final ReportedItem item;
 
@@ -126,15 +128,37 @@ class _ReportedItemCard extends StatelessWidget {
                 style: context.text.meta,
               ),
               const SizedBox(height: AppSpacing.sm),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              // Wraps on narrow phones instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.xs,
                 children: <Widget>[
                   TextButton(
                     onPressed: () => _dismiss(context, state),
                     child: const Text('Dismiss'),
                   ),
-                  if (!removed) ...<Widget>[
-                    const SizedBox(width: AppSpacing.xs),
+                  if (state.isBanned(item.authorId))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      child: Text(
+                        'Banned',
+                        style: context.text.meta.copyWith(
+                          color: p.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  else if (state.canBan(item.authorId))
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: p.error),
+                      onPressed: () => _ban(context, state),
+                      icon: const Icon(Icons.block_rounded, size: 18),
+                      label: const Text('Ban'),
+                    ),
+                  if (!removed)
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: p.error,
@@ -143,7 +167,6 @@ class _ReportedItemCard extends StatelessWidget {
                       onPressed: () => _remove(context, state),
                       child: const Text('Remove'),
                     ),
-                  ],
                 ],
               ),
             ],
@@ -160,6 +183,17 @@ class _ReportedItemCard extends StatelessWidget {
       ..showSnackBar(
         const SnackBar(content: Text('Reports dismissed. It is shown again.')),
       );
+  }
+
+  Future<void> _ban(BuildContext context, AppState state) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final String handle = state.userById(item.authorId).handle;
+    final bool confirmed = await confirmBan(context, handle);
+    if (!confirmed) return;
+    state.banAuthor(item);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$handle was banned.')));
   }
 
   Future<void> _remove(BuildContext context, AppState state) async {

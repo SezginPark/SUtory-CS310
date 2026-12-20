@@ -50,6 +50,10 @@ abstract class CommunityService {
     Community community, {
     required String creatorId,
   });
+
+  /// An app moderator deletes the community. Its posts are deleted
+  /// separately (see `AppState.deleteCommunity`).
+  Future<void> deleteCommunity(String communityId);
 }
 
 /// [CommunityService] backed by Cloud Firestore.
@@ -145,6 +149,15 @@ class FirestoreCommunityService implements CommunityService {
         // After the starting communities (0, 1, 2, ...), oldest first.
         'position': DateTime.now().millisecondsSinceEpoch,
       });
+    } catch (error) {
+      throw _wrap(error);
+    }
+  }
+
+  @override
+  Future<void> deleteCommunity(String communityId) async {
+    try {
+      await _communities.doc(communityId).delete();
     } catch (error) {
       throw _wrap(error);
     }
