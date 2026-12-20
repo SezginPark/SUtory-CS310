@@ -21,8 +21,29 @@ class FakePostService implements PostService {
   final Map<String, Map<String, dynamic>> notifications =
       <String, Map<String, dynamic>>{};
 
+  /// `reports/{postId_reporterId}` documents.
+  final Map<String, Map<String, dynamic>> reports =
+      <String, Map<String, dynamic>>{};
+
   final StreamController<void> _changes = StreamController<void>.broadcast();
   int _nextId = 1;
+
+  @override
+  Future<void> reportPost({
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+    String details = '',
+  }) async {
+    reports['${postId}_$reporterId'] = <String, dynamic>{
+      'postId': postId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+      'details': details,
+    };
+  }
 
   @override
   Stream<List<Post>> watchPosts({required String userId}) async* {

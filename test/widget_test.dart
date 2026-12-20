@@ -37,13 +37,14 @@ SutoryApp testApp({
   FakeCommunityService? communityService,
   FakeImageService? imageService,
   ChatService? chatService,
+  FakeAuthService? authService,
 }) {
   return SutoryApp(
     settings: settings,
     communityService: communityService,
     chatService: chatService,
     imageService: imageService ?? FakeImageService(),
-    authService: FakeAuthService(),
+    authService: authService ?? FakeAuthService(),
     userService: FakeUserService(<AppUser>[
       AppUser(
         id: fakeUid('student@sabanciuniv.edu'),
@@ -62,6 +63,7 @@ Future<void> pumpApp(
   FakeCommunityService? communityService,
   FakeImageService? imageService,
   ChatService? chatService,
+  FakeAuthService? authService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -71,6 +73,7 @@ Future<void> pumpApp(
       communityService: communityService,
       imageService: imageService,
       chatService: chatService,
+      authService: authService,
     ),
   );
   await tester.pumpAndSettle();

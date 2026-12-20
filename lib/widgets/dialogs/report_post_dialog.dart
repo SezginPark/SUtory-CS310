@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../state/app_state.dart';
+import '../../state/app_state_scope.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
 import '../app_buttons.dart';
@@ -15,10 +17,13 @@ enum ReportReason {
   final String label;
 }
 
+/// What the user chose in [ReportPostDialog].
+typedef PostReport = ({ReportReason reason, String details});
+
 /// Dialog for reporting another user's post. The user must pick a reason;
 /// picking "Other" reveals a text box for an optional description.
 ///
-/// Pops with the selected [ReportReason], or with null when cancelled.
+/// Pops with the chosen [PostReport], or with null when cancelled.
 class ReportPostDialog extends StatefulWidget {
   const ReportPostDialog({super.key});
 
@@ -42,7 +47,13 @@ class _ReportPostDialogState extends State<ReportPostDialog> {
       setState(() => _showError = true);
       return;
     }
-    Navigator.of(context).pop(_reason);
+    final PostReport report = (
+      reason: _reason!,
+      details: _reason == ReportReason.other
+          ? _detailsController.text.trim()
+          : '',
+    );
+    Navigator.of(context).pop(report);
   }
 
   @override
@@ -142,20 +153,28 @@ class _ReasonOption extends StatelessWidget {
   }
 }
 
-/// Opens the report dialog and shows a confirmation message after a valid
-/// report. There is no moderation backend in Step 2.2.
-Future<void> showReportDialog(BuildContext context) async {
+/// Opens the report dialog for [postId]. The report is saved for the
+/// moderators (`reports` in Firestore).
+Future<void> showReportDialog(BuildContext context, String postId) async {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final AppState state = AppStateScope.read(context);
 
-  final ReportReason? reason = await showDialog<ReportReason>(
+  final PostReport? report = await showDialog<PostReport>(
     context: context,
     builder: (BuildContext dialogContext) => const ReportPostDialog(),
   );
-  if (reason == null) return;
+  if (report == null) return;
+  final ReportReason reason = report.reason;
+  state.reportPost(postId, reason: reason.name, details: report.details);
 
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(content: Text('Report submitted (${reason.label}). Thank you!')),
+      SnackBar(
+        content: Text(
+          'Report submitted (${reason.label}). Thank you! '
+          'The moderators will look at it.',
+        ),
+      ),
     );
 }

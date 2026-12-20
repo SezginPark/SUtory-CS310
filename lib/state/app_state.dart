@@ -1087,6 +1087,46 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Karma of a user, like on Reddit: the upvotes minus the downvotes on
+  /// all their posts and comments. The sample users also keep their
+  /// starting karma.
+  int karmaOf(String userId) {
+    int karma = userById(userId).karma;
+    for (final Post post in _posts) {
+      if (post.authorId == userId) karma += post.score;
+    }
+    for (final Comment comment in _comments) {
+      if (comment.authorId == userId) karma += comment.score;
+    }
+    return karma;
+  }
+
+  /// Posts the user has reported in this session. They are saved for the
+  /// moderators; the user still sees the post until it is removed.
+  Set<String> get reportedPostIds => Set<String>.unmodifiable(_reportedPostIds);
+  final Set<String> _reportedPostIds = <String>{};
+
+  /// Reports another user's post with a [reason] (a `ReportReason` name).
+  /// Reports are saved in Firestore for the moderators.
+  void reportPost(String postId, {required String reason, String details = ''}) {
+    final Post? post = postById(postId);
+    if (post == null || isOwnPost(post)) return;
+    _reportedPostIds.add(postId);
+    if (_remotePostIds.contains(postId)) {
+      final String reporterId = currentUserId;
+      _save(
+        (PostService service) => service.reportPost(
+          postId: postId,
+          authorId: post.authorId,
+          reporterId: reporterId,
+          reason: reason,
+          details: details,
+        ),
+      );
+    }
+    notifyListeners();
+  }
+
   bool isSaved(String postId) => _savedPostIds.contains(postId);
 
   /// Saves the post for later, or takes it out of the saved list.

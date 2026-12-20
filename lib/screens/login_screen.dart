@@ -10,6 +10,7 @@ import '../utils/validators.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/auth_switch_text.dart';
+import '../widgets/dialogs/forgot_password_dialog.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/responsive_center.dart';
 
@@ -113,7 +114,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                       onFieldSubmitted: (String value) => _logIn(),
                     ),
-                    const SizedBox(height: AppSpacing.xl),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => showForgotPasswordDialog(
+                          context,
+                          initialEmail: _emailController.text,
+                        ),
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     if (_errorMessage != null) ...<Widget>[
                       Text(
                         _errorMessage!,

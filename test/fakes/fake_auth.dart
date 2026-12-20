@@ -68,6 +68,14 @@ class FakeAuthService implements AuthService {
   @override
   Future<void> sendEmailVerification() async => verificationEmailsSent++;
 
+  /// Emails that a "reset your password" link was sent to.
+  final List<String> passwordResetsSent = <String>[];
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    passwordResetsSent.add(email.trim());
+  }
+
   @override
   Future<AuthAccount?> reload() async {
     final AuthAccount? current = _current;

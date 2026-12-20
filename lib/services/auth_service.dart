@@ -50,6 +50,10 @@ abstract class AuthService {
   /// user opened the verification link.
   Future<AuthAccount?> reload();
 
+  /// Sends a "reset your password" link to [email]. For privacy Firebase
+  /// does not say whether an account with that email exists.
+  Future<void> sendPasswordReset(String email);
+
   Future<void> signOut();
 }
 
@@ -110,6 +114,11 @@ class FirebaseAuthService implements AuthService {
       await _auth.currentUser?.reload();
       return _toAccount(_auth.currentUser);
     });
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) {
+    return _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
   }
 
   @override

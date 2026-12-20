@@ -350,7 +350,7 @@ class PostCard extends StatelessWidget {
           label: 'Report',
           icon: Icons.flag_outlined,
           destructive: true,
-          onSelected: () => showReportDialog(context),
+          onSelected: () => showReportDialog(context, post.id),
         ),
     ];
   }

@@ -17,9 +17,13 @@ class ProfileHeader extends StatelessWidget {
     required this.user,
     required this.postCount,
     required this.commentCount,
+    this.karma,
   });
 
   final AppUser user;
+
+  /// Karma to show; defaults to the karma saved on the user.
+  final int? karma;
   final int postCount;
   final int commentCount;
 
@@ -60,7 +64,7 @@ class ProfileHeader extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         _StatsRow(
           stats: <(String, String)>[
-            (Formatters.compactCount(user.karma), 'Karma'),
+            (Formatters.compactCount(karma ?? user.karma), 'Karma'),
             ('$postCount', 'Posts'),
             ('$commentCount', 'Comments'),
           ],

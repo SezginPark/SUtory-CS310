@@ -48,6 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   user: user,
                   postCount: posts.length,
                   commentCount: comments.length,
+                  karma: state.karmaOf(user.id),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Center(
