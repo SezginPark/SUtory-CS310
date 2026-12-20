@@ -50,6 +50,10 @@ abstract class AuthService {
   /// user opened the verification link.
   Future<AuthAccount?> reload();
 
+  /// Sends a "reset your password" link to [email]. For privacy Firebase
+  /// does not say whether an account with that email exists.
+  Future<void> sendPasswordReset(String email);
+
   Future<void> signOut();
 }
 
@@ -108,8 +112,17 @@ class FirebaseAuthService implements AuthService {
   Future<AuthAccount?> reload() {
     return _guard(() async {
       await _auth.currentUser?.reload();
-      return _toAccount(_auth.currentUser);
+      final User? user = _auth.currentUser;
+      // firestore.rules only lets verified users in. The rules see the
+      // sign-in token, so it is refreshed once the email is verified.
+      if (user != null && user.emailVerified) await user.getIdToken(true);
+      return _toAccount(user);
     });
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) {
+    return _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
   }
 
   @override

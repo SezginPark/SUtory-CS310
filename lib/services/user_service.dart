@@ -11,6 +11,8 @@ class UserLibrary {
     this.savedPostIds = const <String>[],
     this.goingEventIds = const <String>[],
     this.mutedNotificationTypes = const <String>[],
+    this.blockedUserIds = const <String>[],
+    this.hiddenPostIds = const <String>[],
   });
 
   final List<String> savedPostIds;
@@ -21,6 +23,13 @@ class UserLibrary {
   /// and sends no push for these types.
   final List<String> mutedNotificationTypes;
 
+  /// Users this user blocked: their posts, comments and messages are
+  /// hidden, and the security rules stop them from sending messages.
+  final List<String> blockedUserIds;
+
+  /// Posts the user hid with "Hide post": they are not shown to them.
+  final List<String> hiddenPostIds;
+
   /// Reads the lists from a `users/{uid}` document. In Firestore the saved
   /// posts are stored oldest first (new ones are appended), so they are
   /// turned around here.
@@ -30,6 +39,8 @@ class UserLibrary {
       savedPostIds: readStrings(data['savedPostIds']).reversed.toList(),
       goingEventIds: readStrings(data['goingEventIds']),
       mutedNotificationTypes: readStrings(data['mutedNotifications']),
+      blockedUserIds: readStrings(data['blockedUserIds']),
+      hiddenPostIds: readStrings(data['hiddenPostIds']),
     );
   }
 }
@@ -55,6 +66,20 @@ abstract class UserService {
 
   /// Turns a type of notification off ([muted]) or back on, by its name.
   Future<void> setNotificationTypeMuted(String uid, String type, bool muted);
+
+  /// Saves the bio and the profile photo (a data link, or empty for none)
+  /// from Edit profile.
+  Future<void> saveProfileDetails(
+    String uid, {
+    required String bio,
+    required String photo,
+  });
+
+  /// Blocks [otherId] for the user, or unblocks them.
+  Future<void> setBlocked(String uid, String otherId, bool blocked);
+
+  /// Hides the post for the user ("Hide post"), or shows it again.
+  Future<void> setPostHidden(String uid, String postId, bool hidden);
 }
 
 /// [UserService] backed by the `users` collection in Cloud Firestore.
@@ -112,6 +137,28 @@ class FirestoreUserService implements UserService {
   @override
   Future<void> setNotificationTypeMuted(String uid, String type, bool muted) {
     return _setInList(uid, 'mutedNotifications', type, muted);
+  }
+
+  @override
+  Future<void> saveProfileDetails(
+    String uid, {
+    required String bio,
+    required String photo,
+  }) {
+    return _users.doc(uid).set(<String, Object?>{
+      'bio': bio,
+      'photo': photo,
+    }, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> setBlocked(String uid, String otherId, bool blocked) {
+    return _setInList(uid, 'blockedUserIds', otherId, blocked);
+  }
+
+  @override
+  Future<void> setPostHidden(String uid, String postId, bool hidden) {
+    return _setInList(uid, 'hiddenPostIds', postId, hidden);
   }
 
   /// Adds [id] to the end of the list field, or removes it. Only that one

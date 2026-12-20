@@ -1,8 +1,16 @@
 rules_version = '2';
 
 // Firestore security rules for SUtory.
-// Only logged-in users can read or write. A user's own document
-// (users/{uid}: profile and push token) can only be changed by that user.
+// Only students with a verified Sabancı University email can read or
+// write the app's data, and everyone can only change what is theirs:
+// their own profile, posts, comments and messages, and their own entry
+// in shared things (their vote or report on a post, their membership of
+// a community). Community admins can also manage their community and
+// remove posts and comments in it. App moderators (config/moderators,
+// changed only in the Firebase console) read every report and can remove
+// any post or comment. Texts have the same length limits as
+// in the app. The Cloud Functions use the Admin SDK and are not limited
+// by these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,20 +18,225 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function me() {
+      return request.auth.uid;
+    }
+
+    // A logged-in student or alumnus whose university email is verified.
+    // Only their own profile can be written before that (at sign up).
+    function student() {
+      return signedIn()
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.lower()
+              .matches('.+@(alumni[.])?sabanciuniv[.]edu');
+    }
+
+    // A text field of the new data is missing, empty or not longer than
+    // [max].
+    function textUpTo(field, max) {
+      let value = request.resource.data.get(field, null);
+      return value == null || (value is string && value.size() <= max);
+    }
+
+    // The top-level fields an update changes.
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Only the user's own key of a map field changes, e.g. votes.{uid}.
+    function onlyMyEntryIn(field) {
+      return changed().hasOnly([field])
+          && request.resource.data.get(field, {})
+              .diff(resource.data.get(field, {}))
+              .affectedKeys().hasOnly([me()]);
+    }
+
+    // A vote is +1 or -1; taking it back removes the key.
+    function myVoteIsValid() {
+      return !(me() in request.resource.data.get('votes', {}))
+          || request.resource.data.votes[me()] in [1, -1];
+    }
+
+    // Only the user's own id is added to or removed from a list field.
+    function onlyMeAddedOrRemovedIn(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after.difference(before).union(before.difference(after))
+          .hasOnly([me()]);
+    }
+
+    function isAdminOf(communityId) {
+      return me() in get(/databases/$(database)/documents/communities/$(communityId))
+          .data.get('adminIds', []);
+    }
+
+    function isOwner() {
+      return resource.data.authorId == me()
+          && request.resource.data.authorId == me();
+    }
+
+    // An app moderator: listed in config/moderators.
+    function isModerator() {
+      let path = /databases/$(database)/documents/config/moderators;
+      return exists(path) && me() in get(path).data.get('uids', []);
+    }
+
+    // An admin of the community the post is in.
+    function isAdminOfPost(postId) {
+      return isAdminOf(get(/databases/$(database)/documents/posts/$(postId))
+          .data.communityId);
+    }
+
+    // Post texts within the limits of the post form.
+    function validPost() {
+      return textUpTo('title', 100) && textUpTo('content', 5000);
+    }
+
     // users/{userId}: profiles. The document id is the Firebase Auth id of
     // the user.
     match /users/{userId} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() && request.auth.uid == userId
+          && textUpTo('bio', 160)
+          && textUpTo('photo', 900000);
       allow delete: if false;
     }
 
-    // Shared data: communities, posts, comments, notifications and any
-    // collection added later. Every logged-in user can read and write it,
-    // because joining a community, voting and notifying another user all
-    // change documents that someone else created.
-    match /{collection}/{document=**} {
-      allow read, write: if signedIn() && collection != 'users';
+    // chats/{chatId}: private messages between two users. The id is the
+    // two user ids joined with "--" (see Conversation.idFor in the app),
+    // and only those two users can read or write the chat.
+    function inChat(chatId) {
+      return student() && request.auth.uid in chatId.split('--');
+    }
+
+    // Neither user of the chat blocked the signed-in user (blockedUserIds
+    // in their profile).
+    function notBlockedIn(chatId) {
+      let ids = chatId.split('--');
+      return !(me() in get(/databases/$(database)/documents/users/$(ids[0]))
+              .data.get('blockedUserIds', []))
+          && !(me() in get(/databases/$(database)/documents/users/$(ids[1]))
+              .data.get('blockedUserIds', []));
+    }
+
+    match /chats/{chatId} {
+      // Checked on the saved users, so the Messages list query
+      // (userIds array-contains me) is allowed.
+      allow read: if student() && request.auth.uid in resource.data.userIds;
+      allow create, update: if inChat(chatId)
+          && request.resource.data.userIds.hasOnly(chatId.split('--'));
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if inChat(chatId);
+        // A message is sent as the signed-in user and cannot be changed.
+        // Nobody can message a user who blocked them.
+        allow create: if inChat(chatId)
+            && request.resource.data.senderId == request.auth.uid
+            && textUpTo('text', 1000)
+            && notBlockedIn(chatId);
+        allow update, delete: if false;
+      }
+    }
+
+    // communities/{id}: anyone can create one (and becomes its admin).
+    // Admins can change everything; other users can only join, leave or
+    // ask to join themselves.
+    match /communities/{communityId} {
+      allow read: if student();
+      allow create: if student()
+          && request.resource.data.get('createdBy', me()) == me()
+          && textUpTo('name', 24)
+          && textUpTo('description', 120);
+      allow update: if student() && (
+          me() in resource.data.get('adminIds', [])
+          || (changed().hasOnly(['memberIds', 'requestIds', 'memberCount'])
+              && onlyMeAddedOrRemovedIn('memberIds')
+              && onlyMeAddedOrRemovedIn('requestIds')
+              && (request.resource.data.get('memberCount', 0)
+                  - resource.data.get('memberCount', 0)) in [-1, 0, 1]));
+      allow delete: if false;
+    }
+
+    // posts/{id}: only the author edits a post. Others can only set their
+    // own vote, poll answer or report (reports.{uid}). Community admins can
+    // pin a post, keep a reported one (clear its reports) or remove it.
+    match /posts/{postId} {
+      allow read: if student();
+      allow create: if student() && request.resource.data.authorId == me()
+          && validPost();
+      allow update: if student() && (
+          (isOwner() && validPost())
+          || (onlyMyEntryIn('votes') && myVoteIsValid())
+          || onlyMyEntryIn('pollVotes')
+          || onlyMyEntryIn('reports')
+          || (changed().hasOnly(['isPinned', 'reports'])
+              && isAdminOf(resource.data.communityId))
+          || (changed().hasOnly(['reports']) && isModerator()));
+      allow delete: if student() && (
+          resource.data.authorId == me()
+          || isAdminOf(resource.data.communityId)
+          || isModerator());
+    }
+
+    // comments/{id}: only the author edits a comment; others can only
+    // vote or report it. A comment can be deleted by its author, by the
+    // author of the post (deleting a post deletes its comments), by the
+    // author of the comment it replies to (deleting a comment deletes its
+    // replies) and by the admins of the community.
+    match /comments/{commentId} {
+      allow read: if student();
+      allow create: if student() && request.resource.data.authorId == me()
+          && textUpTo('content', 2000);
+      allow update: if student() && (
+          (isOwner() && textUpTo('content', 2000))
+          || (onlyMyEntryIn('votes') && myVoteIsValid())
+          || onlyMyEntryIn('reports')
+          || (changed().hasOnly(['reports'])
+              && (isModerator() || isAdminOfPost(resource.data.postId))));
+      allow delete: if student() && (
+          resource.data.authorId == me()
+          || get(/databases/$(database)/documents/posts/$(resource.data.postId))
+              .data.authorId == me()
+          || isAdminOfPost(resource.data.postId)
+          || isModerator()
+          || (resource.data.get('parentId', null) is string
+              && get(/databases/$(database)/documents/comments/$(resource.data.parentId))
+                  .data.authorId == me()));
+    }
+
+    // notifications/{id}: sent by the user who did something (actorId) to
+    // another user (recipientId). Only the recipient reads them and marks
+    // them read.
+    match /notifications/{notificationId} {
+      allow read: if student() && resource.data.recipientId == me();
+      allow create: if student() && request.resource.data.actorId == me();
+      allow update: if student() && (
+          (resource.data.actorId == me()
+              && request.resource.data.actorId == me())
+          || (resource.data.recipientId == me()
+              && changed().hasOnly(['isRead'])));
+      allow delete: if student() && resource.data.recipientId == me();
+    }
+
+    // reports/{postId or commentId}_{reporterId}: what users reported and
+    // why. Users can only file their own; only the app moderators read them
+    // and close them (Moderation page).
+    match /reports/{reportId} {
+      allow create, update: if student()
+          && request.resource.data.reporterId == me()
+          && textUpTo('details', 500)
+          && reportId == request.resource.data.get(
+              'commentId', request.resource.data.postId) + '_' + me();
+      allow read, delete: if student() && isModerator();
+    }
+
+    // config/moderators: the uids of the app moderators. Only a moderator
+    // can read it (the app asks at login whether the user is one); it is
+    // changed only in the Firebase console.
+    match /config/moderators {
+      allow get: if student() && me() in resource.data.get('uids', []);
+      allow list, write: if false;
     }
   }
 }

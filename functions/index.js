@@ -67,3 +67,46 @@ exports.sendPushNotification = onDocumentCreated(
       }
     },
 );
+
+// Sends a push notification when someone gets a private message
+// (chats/{chatId}/messages/{id}).
+exports.sendMessagePush = onDocumentCreated(
+    "chats/{chatId}/messages/{messageId}",
+    async (event) => {
+      const message = event.data && event.data.data();
+      if (!message || !message.senderId) return;
+      const receiverId = event.params.chatId
+          .split("--")
+          .find((id) => id !== message.senderId);
+      if (!receiverId) return;
+
+      const db = getFirestore();
+      const [receiver, sender] = await Promise.all([
+        db.collection("users").doc(receiverId).get(),
+        db.collection("users").doc(message.senderId).get(),
+      ]);
+      const token = receiver.get("fcmToken");
+      if (!token) return;
+      const muted = receiver.get("mutedNotifications") || [];
+      if (muted.includes("message")) return;
+
+      const name = sender.exists ? `@${sender.get("username")}` : "Someone";
+      const text = String(message.text || "");
+      try {
+        await getMessaging().send({
+          token,
+          notification: {
+            title: name,
+            body: text.length > 120 ? `${text.slice(0, 117)}...` : text,
+          },
+          data: {type: "message", chatId: event.params.chatId},
+        });
+      } catch (error) {
+        if (error.code === "messaging/registration-token-not-registered") {
+          await receiver.ref.update({fcmToken: FieldValue.delete()});
+        } else {
+          throw error;
+        }
+      }
+    },
+);

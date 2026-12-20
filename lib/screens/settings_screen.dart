@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
+import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../state/auth_controller.dart';
 import '../state/settings_controller.dart';
@@ -29,6 +30,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SettingsController settings = SettingsScope.of(context);
+    final AppState state = AppStateScope.of(context);
     final AppPalette p = context.palette;
 
     return Scaffold(
@@ -83,9 +85,9 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.snowEnabled,
                   onChanged: settings.setSnowEnabled,
                   secondary: const Icon(Icons.ac_unit_rounded),
-                  title: const Text('Snowfall'),
+                  title: const Text('Christmas mode'),
                   subtitle: Text(
-                    'Light snow over the app this winter.',
+                    'Snow, lights and festive colours all over the app.',
                     style: context.text.meta,
                   ),
                 ),
@@ -103,6 +105,40 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => AppRoutes.openNotificationSettings(context),
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+              _SettingsGroup(
+                child: ListTile(
+                  leading: const Icon(Icons.block_rounded),
+                  title: const Text('Blocked users'),
+                  subtitle: Text(
+                    'People whose posts and messages you do not see.',
+                    style: context.text.meta,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => AppRoutes.openBlockedUsers(context),
+                ),
+              ),
+              if (state.isModerator) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                _SettingsGroup(
+                  child: ListTile(
+                    leading: const Icon(Icons.shield_outlined),
+                    title: const Text('Moderation'),
+                    subtitle: Text(
+                      'Reported posts and comments in every community.',
+                      style: context.text.meta,
+                    ),
+                    trailing: Badge(
+                      isLabelVisible: state.moderationQueue.isNotEmpty,
+                      label: Text('${state.moderationQueue.length}'),
+                      backgroundColor: p.error,
+                      textColor: Colors.white,
+                      child: const Icon(Icons.chevron_right_rounded),
+                    ),
+                    onTap: () => AppRoutes.openModeration(context),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xl),
               const _SectionLabel('Account'),
               _SettingsGroup(

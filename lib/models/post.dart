@@ -18,7 +18,13 @@ class Post {
     this.isSolved = false,
     this.poll,
     this.isPinned = false,
+    this.reportCount = 0,
+    this.reportedByMe = false,
   });
+
+  /// A post or comment reported by this many different users is hidden
+  /// until a community admin looks at it (Reported content).
+  static const int hideAfterReports = 3;
 
   final String id;
   final String communityId;
@@ -49,6 +55,15 @@ class Post {
   /// Pinned by an admin, so it stays on top of the community page.
   final bool isPinned;
 
+  /// How many users reported the post (`reports.{userId}` in Firestore).
+  final int reportCount;
+
+  /// Whether the current user reported the post. It is hidden for them.
+  final bool reportedByMe;
+
+  /// Hidden from everyone except its author and the community admins.
+  bool get isHiddenByReports => reportCount >= hideAfterReports;
+
   /// Number shown between the vote arrows.
   int get score => votes + userVote;
 
@@ -78,7 +93,8 @@ class Post {
   }
 
   /// Builds a post from a Firestore map. [currentUserId] decides which
-  /// vote is [userVote]; the other votes are added up in [votes].
+  /// vote is [userVote]; the other votes are added up in [votes]. The
+  /// reports (`reports.{userId}`) are only counted.
   factory Post.fromMap(
     String id,
     Map<String, dynamic>? map, {
@@ -91,6 +107,7 @@ class Post {
     );
     final List<String> pollOptions = readStrings(data['pollOptions']);
     final String imageUrl = readString(data['imageUrl']);
+    final Set<String> reporters = readReporters(data['reports']);
     return Post(
       id: id,
       communityId: readString(data['communityId']),
@@ -104,6 +121,8 @@ class Post {
       tag: PostTag.values.asNameMap()[data['tag']],
       isSolved: data['isSolved'] == true,
       isPinned: data['isPinned'] == true,
+      reportCount: reporters.length,
+      reportedByMe: currentUserId != null && reporters.contains(currentUserId),
       poll: pollOptions.length < Poll.minOptions
           ? null
           : Poll.fromChoices(
@@ -129,6 +148,8 @@ class Post {
     bool? isSolved,
     Poll? poll,
     bool? isPinned,
+    int? reportCount,
+    bool? reportedByMe,
   }) {
     return Post(
       id: id,
@@ -144,6 +165,8 @@ class Post {
       isSolved: isSolved ?? this.isSolved,
       poll: poll ?? this.poll,
       isPinned: isPinned ?? this.isPinned,
+      reportCount: reportCount ?? this.reportCount,
+      reportedByMe: reportedByMe ?? this.reportedByMe,
     );
   }
 }

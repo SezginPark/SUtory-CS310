@@ -109,6 +109,9 @@ class PostCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (showPinned && post.isPinned) const _PinnedLabel(),
+              // Only the author and the admins still see a post hidden by
+              // reports; they are told why the others do not.
+              if (post.isHiddenByReports) _ReportedLabel(count: post.reportCount),
               Row(
                 children: <Widget>[
                   if (namesCommunity)
@@ -120,7 +123,11 @@ class PostCard extends StatelessWidget {
                   else
                     GestureDetector(
                       onTap: () => AppRoutes.openUser(context, author.id),
-                      child: UserAvatar(name: author.username, radius: 18),
+                      child: UserAvatar(
+                        name: author.username,
+                        radius: 18,
+                        photo: author.photo,
+                      ),
                     ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -341,13 +348,27 @@ class PostCard extends StatelessWidget {
           destructive: true,
           onSelected: () => _delete(context),
         )
-      else
+      else ...<_MenuAction>[
+        if (state.canModerate(post))
+          _MenuAction(
+            label: 'Remove post',
+            icon: Icons.remove_circle_outline_rounded,
+            destructive: true,
+            onSelected: () => _delete(context),
+          ),
         _MenuAction(
-          label: 'Report',
-          icon: Icons.flag_outlined,
-          destructive: true,
-          onSelected: () => showReportDialog(context),
+          label: 'Hide post',
+          icon: Icons.visibility_off_outlined,
+          onSelected: () => hidePost(context, state, post.id),
         ),
+        if (!post.reportedByMe)
+          _MenuAction(
+            label: 'Report',
+            icon: Icons.flag_outlined,
+            destructive: true,
+            onSelected: () => showReportDialog(context, post.id),
+          ),
+      ],
     ];
   }
 }
@@ -435,6 +456,37 @@ class _PinnedLabel extends StatelessWidget {
   }
 }
 
+/// Shown on a post hidden after [Post.hideAfterReports] reports.
+class _ReportedLabel extends StatelessWidget {
+  const _ReportedLabel({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = context.palette.error;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.flag_rounded, size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              'Hidden after $count reports, waiting for an admin',
+              overflow: TextOverflow.ellipsis,
+              style: context.text.meta.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Grey pill in the action row with an icon and a short label, e.g. the
 /// number of comments or "Share".
 class _ActionPill extends StatelessWidget {
@@ -509,4 +561,21 @@ class _SaveButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Hide post" in the "⋯" menu: the post is no longer shown to the user,
+/// without reporting it. The snack bar can undo it.
+void hidePost(BuildContext context, AppState state, String postId) {
+  state.setPostHidden(postId, hidden: true);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: const Text("Post hidden. You won't see it again."),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => state.setPostHidden(postId, hidden: false),
+        ),
+      ),
+    );
 }

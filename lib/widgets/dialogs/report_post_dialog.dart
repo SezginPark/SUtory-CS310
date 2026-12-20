@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../state/app_state.dart';
+import '../../state/app_state_scope.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/app_spacing.dart';
 import '../app_buttons.dart';
@@ -15,12 +17,18 @@ enum ReportReason {
   final String label;
 }
 
+/// What the user chose in [ReportPostDialog].
+typedef PostReport = ({ReportReason reason, String details});
+
 /// Dialog for reporting another user's post. The user must pick a reason;
 /// picking "Other" reveals a text box for an optional description.
 ///
-/// Pops with the selected [ReportReason], or with null when cancelled.
+/// Pops with the chosen [PostReport], or with null when cancelled.
 class ReportPostDialog extends StatefulWidget {
-  const ReportPostDialog({super.key});
+  const ReportPostDialog({super.key, this.what = 'post'});
+
+  /// What is reported, for the title: "post" or "comment".
+  final String what;
 
   @override
   State<ReportPostDialog> createState() => _ReportPostDialogState();
@@ -42,14 +50,20 @@ class _ReportPostDialogState extends State<ReportPostDialog> {
       setState(() => _showError = true);
       return;
     }
-    Navigator.of(context).pop(_reason);
+    final PostReport report = (
+      reason: _reason!,
+      details: _reason == ReportReason.other
+          ? _detailsController.text.trim()
+          : '',
+    );
+    Navigator.of(context).pop(report);
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: const Text('Report post'),
+      title: Text('Report ${widget.what}'),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -142,20 +156,56 @@ class _ReasonOption extends StatelessWidget {
   }
 }
 
-/// Opens the report dialog and shows a confirmation message after a valid
-/// report. There is no moderation backend in Step 2.2.
-Future<void> showReportDialog(BuildContext context) async {
+/// Opens the report dialog for [postId]. The report is saved for the
+/// moderators (`reports` in Firestore).
+Future<void> showReportDialog(BuildContext context, String postId) async {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final AppState state = AppStateScope.read(context);
 
-  final ReportReason? reason = await showDialog<ReportReason>(
+  final PostReport? report = await showDialog<PostReport>(
     context: context,
     builder: (BuildContext dialogContext) => const ReportPostDialog(),
   );
-  if (reason == null) return;
+  if (report == null) return;
+  final ReportReason reason = report.reason;
+  state.reportPost(postId, reason: reason.name, details: report.details);
 
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(content: Text('Report submitted (${reason.label}). Thank you!')),
+      SnackBar(
+        content: Text(
+          'Report submitted (${reason.label}). Thank you! '
+          'The post is hidden for you.',
+        ),
+      ),
+    );
+}
+
+/// Opens the report dialog for a comment. The report is saved for the
+/// moderators and the comment is hidden for the user who reported it.
+Future<void> showReportCommentDialog(
+  BuildContext context,
+  String commentId,
+) async {
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final AppState state = AppStateScope.read(context);
+
+  final PostReport? report = await showDialog<PostReport>(
+    context: context,
+    builder: (BuildContext dialogContext) =>
+        const ReportPostDialog(what: 'comment'),
+  );
+  if (report == null) return;
+  state.reportComment(commentId, reason: report.reason.name);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          'Report submitted (${report.reason.label}). Thank you! '
+          'The comment is hidden for you.',
+        ),
+      ),
     );
 }

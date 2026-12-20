@@ -48,6 +48,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   user: user,
                   postCount: posts.length,
                   commentCount: comments.length,
+                  karma: state.karmaOf(user.id),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Center(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: () => AppRoutes.openEditProfile(context),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit profile'),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SegmentedControl<int>(

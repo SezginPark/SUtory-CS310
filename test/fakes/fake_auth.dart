@@ -68,6 +68,14 @@ class FakeAuthService implements AuthService {
   @override
   Future<void> sendEmailVerification() async => verificationEmailsSent++;
 
+  /// Emails that a "reset your password" link was sent to.
+  final List<String> passwordResetsSent = <String>[];
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    passwordResetsSent.add(email.trim());
+  }
+
   @override
   Future<AuthAccount?> reload() async {
     final AuthAccount? current = _current;
@@ -116,12 +124,40 @@ class FakeUserService implements UserService {
   /// `mutedNotifications` of each user.
   final Map<String, List<String>> muted = <String, List<String>>{};
 
+  /// `blockedUserIds` of each user.
+  final Map<String, List<String>> blocked = <String, List<String>>{};
+
+  @override
+  Future<void> setBlocked(String uid, String otherId, bool value) async {
+    _setInList(blocked.putIfAbsent(uid, () => <String>[]), otherId, value);
+  }
+
+  /// `hiddenPostIds` of each user.
+  final Map<String, List<String>> hidden = <String, List<String>>{};
+
+  @override
+  Future<void> setPostHidden(String uid, String postId, bool value) async {
+    _setInList(hidden.putIfAbsent(uid, () => <String>[]), postId, value);
+  }
+
+  @override
+  Future<void> saveProfileDetails(
+    String uid, {
+    required String bio,
+    required String photo,
+  }) async {
+    final AppUser? user = users[uid];
+    if (user != null) users[uid] = user.copyWith(bio: bio, photo: photo);
+  }
+
   @override
   Future<UserLibrary> loadLibrary(String uid) async {
     return UserLibrary.fromMap(<String, dynamic>{
       'savedPostIds': saved[uid] ?? <String>[],
       'goingEventIds': going[uid] ?? <String>[],
       'mutedNotifications': muted[uid] ?? <String>[],
+      'blockedUserIds': blocked[uid] ?? <String>[],
+      'hiddenPostIds': hidden[uid] ?? <String>[],
     });
   }
 

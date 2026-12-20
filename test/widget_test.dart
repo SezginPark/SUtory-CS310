@@ -10,6 +10,7 @@ import 'package:sutory/screens/notification_settings_screen.dart';
 import 'package:sutory/screens/notifications_screen.dart';
 import 'package:sutory/screens/post_detail_screen.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
+import 'package:sutory/services/chat_service.dart';
 import 'package:sutory/state/app_state.dart';
 import 'package:sutory/state/settings_controller.dart';
 import 'package:sutory/widgets/alumni_badge.dart';
@@ -35,12 +36,15 @@ SutoryApp testApp({
   SettingsController? settings,
   FakeCommunityService? communityService,
   FakeImageService? imageService,
+  ChatService? chatService,
+  FakeAuthService? authService,
 }) {
   return SutoryApp(
     settings: settings,
     communityService: communityService,
+    chatService: chatService,
     imageService: imageService ?? FakeImageService(),
-    authService: FakeAuthService(),
+    authService: authService ?? FakeAuthService(),
     userService: FakeUserService(<AppUser>[
       AppUser(
         id: fakeUid('student@sabanciuniv.edu'),
@@ -58,12 +62,19 @@ Future<void> pumpApp(
   Size size = const Size(390, 844),
   FakeCommunityService? communityService,
   FakeImageService? imageService,
+  ChatService? chatService,
+  FakeAuthService? authService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    testApp(communityService: communityService, imageService: imageService),
+    testApp(
+      communityService: communityService,
+      imageService: imageService,
+      chatService: chatService,
+      authService: authService,
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -581,7 +592,7 @@ void main() {
     expect(searchField, findsOneWidget);
   });
 
-  testWidgets('snowfall can be turned on and off in settings', (
+  testWidgets('Christmas mode can be turned on and off in settings', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester);
@@ -592,14 +603,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Snowfall), findsNothing);
 
-    await tester.tap(find.text('Snowfall'));
+    await tester.tap(find.text('Christmas mode'));
     // The snow keeps moving, so pump some frames instead of settling.
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(Snowfall), findsOneWidget);
 
     // The snow does not catch taps: the switch still works through it.
-    await tester.tap(find.text('Snowfall'));
+    await tester.tap(find.text('Christmas mode'));
     await tester.pumpAndSettle();
     expect(find.byType(Snowfall), findsNothing);
   });
@@ -1522,6 +1533,7 @@ void main() {
       await scrollTo(tester, find.text('su/Robotics Club'));
       await tester.tap(find.text('su/Robotics Club'));
       await tester.pumpAndSettle();
+      await scrollTo(tester, clubTab('Events'));
       await tapVisible(tester, clubTab('Events'));
       await tapVisible(tester, find.text("I'm going").first);
       await tester.tap(find.byTooltip('New event'));

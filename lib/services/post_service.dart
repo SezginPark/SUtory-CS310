@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_notification.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
+import '../models/report_record.dart';
 
 /// Reads and writes posts, comments, votes and notifications. The app uses
 /// [FirestorePostService]; tests use a fake that keeps everything in memory.
@@ -58,6 +59,45 @@ abstract class PostService {
 
   /// Marks these notifications as read.
   Future<void> markNotificationsRead(List<String> notificationIds);
+
+  /// Reports a post: the report with its details is saved in `reports`
+  /// for the moderators (only they can read it, see firestore.rules), and
+  /// `reports.{reporterId}` on the post counts it, so a post reported by
+  /// enough users is hidden.
+  Future<void> reportPost({
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+    String details = '',
+  });
+
+  /// Reports a comment, like [reportPost].
+  Future<void> reportComment({
+    required String commentId,
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+  });
+
+  /// A community admin keeps a reported post: its reports are cleared.
+  Future<void> clearPostReports(String postId);
+
+  /// A community admin keeps a reported comment.
+  Future<void> clearCommentReports(String commentId);
+
+  /// Whether [userId] is an app moderator: listed in `config/moderators`,
+  /// which only the project owners change, in the Firebase console.
+  Future<bool> isModerator(String userId);
+
+  /// Every report, newest first, for the Moderation page. Only moderators
+  /// can read them.
+  Stream<List<ReportRecord>> watchReports();
+
+  /// A moderator closes these reports (after removing the content, or
+  /// because nothing is wrong).
+  Future<void> deleteReports(List<String> reportIds);
 }
 
 /// [PostService] backed by Cloud Firestore. Posts are in the `posts`
@@ -200,6 +240,113 @@ class FirestorePostService implements PostService {
     final WriteBatch batch = _db.batch();
     for (final String id in notificationIds) {
       batch.update(_notifications.doc(id), <String, Object?>{'isRead': true});
+    }
+    await batch.commit();
+  }
+
+  @override
+  Future<void> reportPost({
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+    String details = '',
+  }) {
+    // One report per user and post: reporting again replaces it.
+    final WriteBatch batch = _db.batch();
+    final DocumentReference<Map<String, dynamic>> report = _db
+        .collection('reports')
+        .doc('${postId}_$reporterId');
+    batch.set(report, <String, Object?>{
+      'postId': postId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+      'details': details,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(_posts.doc(postId), <String, Object?>{
+      'reports.$reporterId': reason,
+    });
+    return batch.commit();
+  }
+
+  @override
+  Future<void> reportComment({
+    required String commentId,
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+  }) {
+    final WriteBatch batch = _db.batch();
+    final DocumentReference<Map<String, dynamic>> report = _db
+        .collection('reports')
+        .doc('${commentId}_$reporterId');
+    batch.set(report, <String, Object?>{
+      'postId': postId,
+      'commentId': commentId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+      'details': '',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(_comments.doc(commentId), <String, Object?>{
+      'reports.$reporterId': reason,
+    });
+    return batch.commit();
+  }
+
+  @override
+  Future<void> clearPostReports(String postId) {
+    return _posts.doc(postId).update(<String, Object?>{
+      'reports': FieldValue.delete(),
+    });
+  }
+
+  @override
+  Future<void> clearCommentReports(String commentId) {
+    return _comments.doc(commentId).update(<String, Object?>{
+      'reports': FieldValue.delete(),
+    });
+  }
+
+  @override
+  Future<bool> isModerator(String userId) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await _db
+          .collection('config')
+          .doc('moderators')
+          .get();
+      final Object? ids = doc.data()?['uids'];
+      return ids is List && ids.contains(userId);
+    } on FirebaseException {
+      // Only moderators may read the list; everyone else is refused.
+      return false;
+    }
+  }
+
+  @override
+  Stream<List<ReportRecord>> watchReports() {
+    return _db
+        .collection('reports')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (QuerySnapshot<Map<String, dynamic>> snapshot) => <ReportRecord>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+                in snapshot.docs)
+              ReportRecord.fromMap(doc.id, _withDates(doc.data())),
+          ],
+        );
+  }
+
+  @override
+  Future<void> deleteReports(List<String> reportIds) async {
+    final WriteBatch batch = _db.batch();
+    for (final String id in reportIds) {
+      batch.delete(_db.collection('reports').doc(id));
     }
     await batch.commit();
   }

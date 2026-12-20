@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_routes.dart';
 import '../models/club_event.dart';
+import '../models/comment.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
@@ -96,7 +97,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
     final bool showEvents =
         community.isOfficial &&
-        community.canSeePosts &&
+        state.canSeePostsIn(community) &&
         _clubTab == _ClubTab.events;
 
     const Widget gap = SizedBox(height: AppSpacing.md);
@@ -107,7 +108,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
       ),
       gap,
-      if (!community.canSeePosts)
+      if (!state.canSeePostsIn(community))
         _LockedMessage(isRequested: community.isRequested)
       else if (!community.isJoined) ...<Widget>[
         _padded(
@@ -117,7 +118,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ),
         gap,
       ],
-      if (community.canSeePosts && community.isOfficial) ...<Widget>[
+      if (state.canSeePostsIn(community) && community.isOfficial) ...<Widget>[
         _padded(
           SegmentedControl<_ClubTab>(
             value: _clubTab,
@@ -140,7 +141,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ],
       if (showEvents)
         ..._eventItems(state, community)
-      else if (community.canSeePosts)
+      else if (state.canSeePostsIn(community))
         ..._postItems(state, community),
     ];
 
@@ -396,6 +397,7 @@ class _CommunityHeader extends StatelessWidget {
                   ),
                   _InviteButton(community: community),
                   if (isAdmin) _MembersButton(community: community),
+                  if (isAdmin) _ReportsButton(community: community),
                   if (isAdmin) const _AdminLabel(),
                 ],
               ),
@@ -515,6 +517,35 @@ class _MembersButton extends StatelessWidget {
         child: const Icon(Icons.manage_accounts_outlined, size: 18),
       ),
       label: const Text('Members'),
+    );
+  }
+}
+
+/// Opens Reported content, for the admins. Shows how many reported posts
+/// and comments are waiting.
+class _ReportsButton extends StatelessWidget {
+  const _ReportsButton({required this.community});
+
+  final Community community;
+
+  @override
+  Widget build(BuildContext context) {
+    final ({List<Post> posts, List<Comment> comments}) reported =
+        AppStateScope.of(context).reportedContentIn(community.id);
+    final int count = reported.posts.length + reported.comments.length;
+    // Only an icon, so the buttons still fit in one row on small phones.
+    return IconButton.outlined(
+      tooltip: 'Reports',
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      padding: EdgeInsets.zero,
+      onPressed: () => AppRoutes.openReportedContent(context, community.id),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        backgroundColor: context.palette.error,
+        textColor: Colors.white,
+        child: const Icon(Icons.flag_outlined, size: 18),
+      ),
     );
   }
 }

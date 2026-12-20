@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_routes.dart';
+import '../models/chat.dart';
 import '../models/community.dart';
+import '../services/chat_service.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
+import '../state/settings_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/christmas_decorations.dart';
 import '../widgets/create_sheet.dart';
 import '../widgets/dialogs/join_with_link_dialog.dart';
 import 'communities_screen.dart';
@@ -104,6 +109,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
     final int index = state.tabIndex;
+    final bool christmas = SettingsScope.of(context).snowEnabled;
 
     return PopScope(
       // While searching, the back button only closes the search.
@@ -127,7 +133,16 @@ class _MainShellState extends State<MainShell> {
             child: Row(
               children: <Widget>[
                 if (!_isSearching) ...<Widget>[
-                  const AppLogo(size: 32),
+                  if (christmas)
+                    const Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        AppLogo(size: 32),
+                        Positioned(top: -11, right: -9, child: SantaHat()),
+                      ],
+                    )
+                  else
+                    const AppLogo(size: 32),
                   const SizedBox(width: AppSpacing.md),
                 ],
                 Expanded(
@@ -141,6 +156,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           actions: <Widget>[
+            if (!_isSearching) _MessagesButton(userId: state.currentUser.id),
             if (!_isSearching)
               _NotificationBell(
                 unread: state.unreadNotificationCount,
@@ -159,6 +175,13 @@ class _MainShellState extends State<MainShell> {
                 onPressed: () => AppRoutes.openSettings(context),
               ),
           ],
+          // Christmas mode hangs a string of lights under the app bar.
+          bottom: christmas
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(ChristmasLights.height),
+                  child: ChristmasLights(),
+                )
+              : null,
         ),
         // IndexedStack keeps every tab alive, so scroll positions are not
         // lost when switching tabs or opening the search.
@@ -203,6 +226,71 @@ class _NotificationBell extends StatelessWidget {
         textColor: Colors.white,
         child: const Icon(Icons.notifications_none_rounded),
       ),
+    );
+  }
+}
+
+/// The chat icon in the app bar, with a dot when a chat has a message the
+/// user has not read.
+class _MessagesButton extends StatefulWidget {
+  const _MessagesButton({required this.userId});
+
+  final String userId;
+
+  @override
+  State<_MessagesButton> createState() => _MessagesButtonState();
+}
+
+class _MessagesButtonState extends State<_MessagesButton> {
+  Stream<List<Conversation>>? _chats;
+  String? _watching;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _watch();
+  }
+
+  @override
+  void didUpdateWidget(_MessagesButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _watch();
+  }
+
+  /// Watches the chats again only when another user logs in.
+  void _watch() {
+    if (_watching == widget.userId) return;
+    _watching = widget.userId;
+    _chats = context.read<ChatService>().watchConversations(widget.userId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Conversation>>(
+      stream: _chats,
+      builder:
+          (BuildContext context, AsyncSnapshot<List<Conversation>> snapshot) {
+            final int unread = (snapshot.data ?? const <Conversation>[])
+                .where(
+                  (Conversation chat) =>
+                      chat.isUnreadFor(widget.userId) &&
+                      !AppStateScope.of(context).isBlocked(
+                        chat.otherUserId(widget.userId),
+                      ),
+                )
+                .length;
+            return IconButton(
+              tooltip: 'Messages',
+              onPressed: () => AppRoutes.openMessages(context),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 9 ? '9+' : '$unread'),
+                backgroundColor: context.palette.error,
+                textColor: Colors.white,
+                child: const Icon(Icons.forum_outlined),
+              ),
+            );
+          },
     );
   }
 }

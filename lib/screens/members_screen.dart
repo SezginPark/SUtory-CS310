@@ -207,7 +207,7 @@ class _PersonRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          UserAvatar(name: user.username),
+          UserAvatar(name: user.username, photo: user.photo),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(

@@ -7,6 +7,8 @@ import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
+import '../widgets/dialogs/block_user_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/post_card.dart';
 import '../widgets/profile_header.dart';
@@ -15,6 +17,7 @@ import '../widgets/segmented_control.dart';
 
 /// Another user's profile: the same header as the Profile tab, with their
 /// posts and comments. Opened by tapping a username on a post or comment.
+/// The "⋯" menu blocks or unblocks the user.
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key, required this.userId});
 
@@ -34,9 +37,46 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final AppUser user = state.userById(widget.userId);
     final List<Post> posts = state.postsBy(user.id);
     final List<Comment> comments = state.commentsBy(user.id);
+    final bool isMe = user.id == state.currentUser.id;
+    final bool blocked = state.isBlocked(user.id);
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: <Widget>[
+          if (!isMe)
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              icon: const Icon(Icons.more_horiz_rounded),
+              onSelected: (String _) => toggleBlockUser(context, user),
+              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(
+                  value: 'block',
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        blocked ? Icons.lock_open_rounded : Icons.block_rounded,
+                        size: 20,
+                        color: blocked ? null : context.palette.error,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          blocked
+                              ? 'Unblock ${user.handle}'
+                              : 'Block ${user.handle}',
+                          overflow: TextOverflow.ellipsis,
+                          style: blocked
+                              ? null
+                              : TextStyle(color: context.palette.error),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: ResponsiveCenter(
           child: ListView(
@@ -51,7 +91,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       user: user,
                       postCount: posts.length,
                       commentCount: comments.length,
+                      karma: state.karmaOf(user.id),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (blocked)
+                      _BlockedNotice(
+                        handle: user.handle,
+                        onUnblock: () => toggleBlockUser(context, user),
+                      )
+                    else if (!isMe)
+                      Center(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: () => AppRoutes.openChat(context, user.id),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                          label: const Text('Message'),
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.lg),
                     SegmentedControl<int>(
                       value: _tab,
@@ -111,6 +169,41 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shown on the profile of a user the current user blocked.
+class _BlockedNotice extends StatelessWidget {
+  const _BlockedNotice({required this.handle, required this.onUnblock});
+
+  final String handle;
+  final VoidCallback onUnblock;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Container(
+      key: const ValueKey<String>('blocked-notice'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: p.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        children: <Widget>[
+          Icon(Icons.block_rounded, color: p.textSecondary),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'You blocked $handle. Their posts, comments and messages are '
+            'hidden.',
+            style: context.text.bodyMuted,
+            textAlign: TextAlign.center,
+          ),
+          TextButton(onPressed: onUnblock, child: const Text('Unblock')),
+        ],
       ),
     );
   }

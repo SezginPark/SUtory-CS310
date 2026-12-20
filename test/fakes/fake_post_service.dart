@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:sutory/models/app_notification.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/post.dart';
+import 'package:sutory/models/report_record.dart';
 import 'package:sutory/services/post_service.dart';
 
 /// [PostService] for tests that keeps the documents in maps, shaped the
@@ -21,8 +22,93 @@ class FakePostService implements PostService {
   final Map<String, Map<String, dynamic>> notifications =
       <String, Map<String, dynamic>>{};
 
+  /// `reports/{postId_reporterId}` documents.
+  final Map<String, Map<String, dynamic>> reports =
+      <String, Map<String, dynamic>>{};
+
   final StreamController<void> _changes = StreamController<void>.broadcast();
   int _nextId = 1;
+
+  @override
+  Future<void> reportPost({
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+    String details = '',
+  }) async {
+    reports['${postId}_$reporterId'] = <String, dynamic>{
+      'postId': postId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+      'details': details,
+    };
+    _setReport(posts[postId], reporterId, reason);
+  }
+
+  @override
+  Future<void> reportComment({
+    required String commentId,
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+  }) async {
+    reports['${commentId}_$reporterId'] = <String, dynamic>{
+      'postId': postId,
+      'commentId': commentId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+    };
+    _setReport(comments[commentId], reporterId, reason);
+  }
+
+  @override
+  Future<void> clearPostReports(String postId) async {
+    posts[postId]?.remove('reports');
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> clearCommentReports(String commentId) async {
+    comments[commentId]?.remove('reports');
+    _changes.add(null);
+  }
+
+  /// Users in `config/moderators`.
+  final Set<String> moderators = <String>{};
+
+  @override
+  Future<bool> isModerator(String userId) async =>
+      moderators.contains(userId);
+
+  @override
+  Stream<List<ReportRecord>> watchReports() async* {
+    yield _reportList();
+    yield* _changes.stream.map((void _) => _reportList());
+  }
+
+  @override
+  Future<void> deleteReports(List<String> reportIds) async {
+    reportIds.forEach(reports.remove);
+    _changes.add(null);
+  }
+
+  List<ReportRecord> _reportList() => <ReportRecord>[
+    for (final MapEntry<String, Map<String, dynamic>> doc in reports.entries)
+      ReportRecord.fromMap(doc.key, doc.value),
+  ];
+
+  void _setReport(Map<String, dynamic>? doc, String userId, String reason) {
+    if (doc == null) return;
+    doc['reports'] = <String, dynamic>{
+      ...?(doc['reports'] as Map<String, dynamic>?),
+      userId: reason,
+    };
+    _changes.add(null);
+  }
 
   @override
   Stream<List<Post>> watchPosts({required String userId}) async* {

@@ -4,6 +4,7 @@ import 'package:provider/single_child_widget.dart';
 
 import 'app_routes.dart';
 import 'services/auth_service.dart';
+import 'services/chat_service.dart';
 import 'services/community_service.dart';
 import 'services/image_service.dart';
 import 'services/post_service.dart';
@@ -29,6 +30,7 @@ class SutoryApp extends StatefulWidget {
     this.postService,
     this.communityService,
     this.imageService,
+    this.chatService,
   });
 
   /// Settings loaded in `main`. Tests leave it out and get the defaults.
@@ -51,6 +53,10 @@ class SutoryApp extends StatefulWidget {
   /// Picks photos for posts. The app opens the phone's gallery; tests pass
   /// a fake.
   final ImageService? imageService;
+
+  /// Private messages. The app uses Firestore; tests get chats kept in
+  /// memory unless they pass one.
+  final ChatService? chatService;
 
   @override
   State<SutoryApp> createState() => _SutoryAppState();
@@ -83,6 +89,9 @@ class _SutoryAppState extends State<SutoryApp> {
       widget.settings ?? SettingsController();
   late final ImageService _imageService =
       widget.imageService ?? PhoneImageService();
+  late final ChatService _chatService =
+      widget.chatService ??
+      (_usesFirebase ? FirestoreChatService() : LocalChatService());
 
   /// Lets a tapped push notification open a screen from outside the
   /// widget tree.
@@ -110,6 +119,7 @@ class _SutoryAppState extends State<SutoryApp> {
       providers: <SingleChildWidget>[
         ChangeNotifierProvider<AuthController>.value(value: _auth),
         Provider<ImageService>.value(value: _imageService),
+        Provider<ChatService>.value(value: _chatService),
       ],
       child: SettingsScope(
         notifier: _settings,
@@ -123,8 +133,14 @@ class _SutoryAppState extends State<SutoryApp> {
                 navigatorKey: _navigatorKey,
                 title: 'SUtory',
                 debugShowCheckedModeBanner: false,
-                theme: AppTheme.light,
-                darkTheme: AppTheme.dark,
+                // Christmas mode also dresses the app in red and pine
+                // green.
+                theme: _settings.snowEnabled
+                    ? AppTheme.christmasLight
+                    : AppTheme.light,
+                darkTheme: _settings.snowEnabled
+                    ? AppTheme.christmasDark
+                    : AppTheme.dark,
                 themeMode: _settings.themeMode,
                 initialRoute: AppRoutes.login,
                 routes: AppRoutes.routes,

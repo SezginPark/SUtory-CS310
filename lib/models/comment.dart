@@ -1,4 +1,5 @@
 import 'firestore_fields.dart';
+import 'post.dart';
 
 /// A comment under a post. A comment with a [parentId] is a reply and is
 /// shown indented under its parent comment.
@@ -13,6 +14,8 @@ class Comment {
     this.votes = 0,
     this.userVote = 0,
     this.editedAt,
+    this.reportCount = 0,
+    this.reportedByMe = false,
   });
 
   final String id;
@@ -32,6 +35,16 @@ class Comment {
 
   /// When the author last edited the comment, or null if it was never edited.
   final DateTime? editedAt;
+
+  /// How many users reported the comment (`reports.{userId}`).
+  final int reportCount;
+
+  /// Whether the current user reported the comment. It is hidden for them.
+  final bool reportedByMe;
+
+  /// Hidden from everyone except its author and the community admins
+  /// (see `Post.hideAfterReports`).
+  bool get isHiddenByReports => reportCount >= Post.hideAfterReports;
 
   /// The comment as a map for Firestore (`comments/{id}`). The id is the
   /// document id. Like posts, every user's vote is saved on its own under
@@ -60,6 +73,7 @@ class Comment {
       currentUserId,
     );
     final String parentId = readString(data['parentId']);
+    final Set<String> reporters = readReporters(data['reports']);
     return Comment(
       id: id,
       postId: readString(data['postId']),
@@ -70,6 +84,8 @@ class Comment {
       votes: votes.others,
       userVote: votes.mine,
       editedAt: readOptionalDate(data['editedAt']),
+      reportCount: reporters.length,
+      reportedByMe: currentUserId != null && reporters.contains(currentUserId),
     );
   }
 
@@ -79,7 +95,13 @@ class Comment {
 
   bool get isEdited => editedAt != null;
 
-  Comment copyWith({int? userVote, String? content, DateTime? editedAt}) {
+  Comment copyWith({
+    int? userVote,
+    String? content,
+    DateTime? editedAt,
+    int? reportCount,
+    bool? reportedByMe,
+  }) {
     return Comment(
       id: id,
       postId: postId,
@@ -90,6 +112,8 @@ class Comment {
       votes: votes,
       userVote: userVote ?? this.userVote,
       editedAt: editedAt ?? this.editedAt,
+      reportCount: reportCount ?? this.reportCount,
+      reportedByMe: reportedByMe ?? this.reportedByMe,
     );
   }
 }

@@ -89,10 +89,23 @@ void main() {
     });
 
     test('deleting a post also removes its comments', () {
+      final Post mine = state.addPost(
+        communityId: 'c_courses',
+        title: 'Mine',
+        content: 'Text of my post',
+      );
+      state.addComment(postId: mine.id, content: 'A comment');
+      expect(state.commentCount(mine.id), 1);
+
+      state.deletePost(mine.id);
+      expect(state.postById(mine.id), isNull);
+      expect(state.commentCount(mine.id), 0);
+      expect(state.posts(), hasLength(13));
+    });
+
+    test("other users' posts cannot be deleted", () {
       state.deletePost('p_step2');
-      expect(state.postById('p_step2'), isNull);
-      expect(state.commentCount('p_step2'), 0);
-      expect(state.posts(), hasLength(12));
+      expect(state.postById('p_step2'), isNotNull);
     });
   });
 

@@ -97,6 +97,12 @@ class AuthController extends ChangeNotifier {
     await _onAccountChanged(account);
   }
 
+  /// Sends a "reset your password" link to [email] (Forgot password? on
+  /// the login screen).
+  Future<void> sendPasswordReset(String email) {
+    return _authService.sendPasswordReset(email);
+  }
+
   /// Sends the verification email again.
   Future<void> resendVerificationEmail() {
     return _authService.sendEmailVerification();
