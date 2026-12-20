@@ -168,9 +168,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
                         color: context.palette.textTertiary,
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        'Waiting for verification...',
-                        style: context.text.meta,
+                      Flexible(
+                        child: Text(
+                          'Waiting for verification...',
+                          style: context.text.meta,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
