@@ -1533,6 +1533,7 @@ void main() {
       await scrollTo(tester, find.text('su/Robotics Club'));
       await tester.tap(find.text('su/Robotics Club'));
       await tester.pumpAndSettle();
+      await scrollTo(tester, clubTab('Events'));
       await tapVisible(tester, clubTab('Events'));
       await tapVisible(tester, find.text("I'm going").first);
       await tester.tap(find.byTooltip('New event'));

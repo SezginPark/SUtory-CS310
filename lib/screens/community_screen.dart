@@ -533,12 +533,11 @@ class _ReportsButton extends StatelessWidget {
     final ({List<Post> posts, List<Comment> comments}) reported =
         AppStateScope.of(context).reportedContentIn(community.id);
     final int count = reported.posts.length + reported.comments.length;
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 36),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        textStyle: context.text.pill,
-      ),
+    // Only an icon, so the buttons still fit in one row on small phones.
+    return IconButton.outlined(
+      tooltip: 'Reports',
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      padding: EdgeInsets.zero,
       onPressed: () => AppRoutes.openReportedContent(context, community.id),
       icon: Badge(
         isLabelVisible: count > 0,
@@ -547,7 +546,6 @@ class _ReportsButton extends StatelessWidget {
         textColor: Colors.white,
         child: const Icon(Icons.flag_outlined, size: 18),
       ),
-      label: const Text('Reports'),
     );
   }
 }
