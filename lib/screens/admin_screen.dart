@@ -15,6 +15,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/segmented_control.dart';
 import '../widgets/user_avatar.dart';
+import '../utils/turkish_text.dart';
 import 'moderation_screen.dart';
 
 /// The parts of the Admin panel.
@@ -134,12 +135,12 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   List<Widget> _userItems(AppState state) {
-    final String query = _query.trim().toLowerCase();
+    final String query = _query.trim();
     final List<AppUser> users = <AppUser>[
       for (final AppUser user in state.allUsers)
         if (query.isEmpty ||
-            user.username.toLowerCase().contains(query) ||
-            user.email.toLowerCase().contains(query))
+            TurkishText.matches(user.username, query) ||
+            TurkishText.matches(user.email, query))
           user,
     ];
     return <Widget>[

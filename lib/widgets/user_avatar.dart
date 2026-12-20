@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/image_data.dart';
+import '../utils/turkish_text.dart';
 
 /// Round avatar: the user's profile photo, or the first letter of their
 /// name when they have none.
@@ -42,7 +43,9 @@ class UserAvatar extends StatelessWidget {
         onBackgroundImageError: (Object error, StackTrace? stack) {},
       );
     }
-    final String initial = name.isEmpty ? '?' : name[0].toUpperCase();
+    final String initial = name.isEmpty
+        ? '?'
+        : TurkishText.upper(name.characters.first);
     return CircleAvatar(
       radius: radius,
       backgroundColor: context.palette.surfaceMuted,

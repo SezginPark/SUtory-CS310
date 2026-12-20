@@ -11,6 +11,7 @@ import '../widgets/app_buttons.dart';
 import '../widgets/dialogs/confirmation_dialog.dart';
 import '../widgets/labeled_text_field.dart';
 import '../widgets/responsive_center.dart';
+import '../utils/turkish_text.dart';
 import 'community_screen.dart';
 
 /// Form where any student starts a new community: name, description and
@@ -179,7 +180,7 @@ class _NamePreview extends StatelessWidget {
             radius: 22,
             backgroundColor: p.surface,
             child: Text(
-              name.isEmpty ? '?' : name[0].toUpperCase(),
+              name.isEmpty ? '?' : TurkishText.upper(name.characters.first),
               style: context.text.heading.copyWith(color: p.accent),
             ),
           ),

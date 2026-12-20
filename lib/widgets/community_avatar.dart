@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../utils/turkish_text.dart';
 
 /// Round avatar of a community: its first letter on a color of its own.
 /// The color is picked from the name, so a community looks the same on
@@ -60,7 +61,7 @@ class CommunityAvatar extends StatelessWidget {
         ),
       ),
       child: Text(
-        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+        name.isEmpty ? '?' : TurkishText.upper(name.characters.first),
         style: TextStyle(
           fontFamily: AppTypography.fontFamily,
           color: Colors.white,
