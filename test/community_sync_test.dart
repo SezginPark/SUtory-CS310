@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sutory/data/sample_data.dart';
 import 'package:sutory/models/app_user.dart';
+import 'package:sutory/models/club_event.dart';
 import 'package:sutory/models/community.dart';
 import 'package:sutory/state/app_state.dart';
 
+import 'fakes/sample_data.dart';
 import 'fakes/fake_community.dart';
 
 /// AppState together with a fake Firestore for communities: after login
@@ -31,7 +32,7 @@ void main() {
 
   setUp(() {
     service = FakeCommunityService();
-    state = AppState(communityService: service);
+    state = AppState(initialData: SampleData.data(), communityService: service);
   });
 
   tearDown(() => state.dispose());
@@ -56,7 +57,6 @@ void main() {
     await settle();
 
     expect(state.communitiesStatus, LoadStatus.ready);
-    expect(service.seedCount, 1);
     expect(state.communities, hasLength(SampleData.communities().length));
     expect(community('c_events').isJoined, isFalse);
   });
@@ -91,7 +91,10 @@ void main() {
     await state.toggleJoin('c_events');
     await settle();
 
-    final AppState otherPhone = AppState(communityService: service);
+    final AppState otherPhone = AppState(
+      initialData: SampleData.data(),
+      communityService: service,
+    );
     addTearDown(otherPhone.dispose);
     otherPhone.connectUser(other);
     await settle();
@@ -109,7 +112,10 @@ void main() {
     'a private community gets a join request that an admin accepts',
     () async {
       await logIn(me);
-      final AppState otherPhone = AppState(communityService: service);
+      final AppState otherPhone = AppState(
+        initialData: SampleData.data(),
+        communityService: service,
+      );
       addTearDown(otherPhone.dispose);
       otherPhone.connectUser(other);
       await settle();
@@ -147,7 +153,10 @@ void main() {
 
   test('a declined request is removed', () async {
     await logIn(me);
-    final AppState otherPhone = AppState(communityService: service);
+    final AppState otherPhone = AppState(
+      initialData: SampleData.data(),
+      communityService: service,
+    );
     addTearDown(otherPhone.dispose);
     otherPhone.connectUser(other);
     await settle();
@@ -184,13 +193,15 @@ void main() {
     expect(state.communities, isNotEmpty);
   });
 
-  test('the database is filled only once', () async {
+  test('only the first user runs the sample clubs', () async {
     await logIn(me);
-    final AppState otherPhone = AppState(communityService: service);
+    final AppState otherPhone = AppState(
+      initialData: SampleData.data(),
+      communityService: service,
+    );
     addTearDown(otherPhone.dispose);
     otherPhone.connectUser(other);
     await settle();
-    expect(service.seedCount, 1);
     // The second user is not an admin of the sample clubs.
     expect(otherPhone.isAdminOf('c_debate'), isFalse);
   });
@@ -261,6 +272,96 @@ void main() {
       expect(wrong.adminIds, isEmpty);
       expect(wrong.isJoined, isTrue);
       expect(wrong.isPrivate, isFalse);
+    });
+  });
+
+  test('an empty database shows no communities, not the sample ones', () async {
+    service = FakeCommunityService(empty: true);
+    final AppState fresh = AppState(communityService: service);
+    addTearDown(fresh.dispose);
+    expect(fresh.communities, isEmpty);
+    expect(fresh.posts(), isEmpty);
+
+    fresh.connectUser(me);
+    await settle();
+    expect(fresh.communitiesStatus, LoadStatus.ready);
+    expect(fresh.communities, isEmpty);
+    expect(service.docs, isEmpty);
+  });
+
+  group('club events', () {
+    test('come from the database with who is going', () async {
+      await logIn(me);
+      final ClubEvent arduino = state.eventById('e_arduino')!;
+      expect(arduino.goingCount, 23);
+      expect(arduino.isGoing, isFalse);
+    });
+
+    test("I'm going is saved on the event for everyone", () async {
+      await logIn(me);
+      state.toggleGoing('e_arduino');
+      await settle();
+      expect(service.goingTo('e_arduino'), contains(me.id));
+
+      final AppState otherPhone = AppState(communityService: service);
+      addTearDown(otherPhone.dispose);
+      otherPhone.connectUser(other);
+      await settle();
+      expect(otherPhone.eventById('e_arduino')!.goingCount, 24);
+      expect(otherPhone.eventById('e_arduino')!.isGoing, isFalse);
+    });
+
+    test('a club admin creates an event that others see', () async {
+      await logIn(me);
+      expect(state.isAdminOf('c_robotics'), isTrue);
+      final ClubEvent? event = state.addEvent(
+        communityId: 'c_robotics',
+        title: 'Soldering night',
+        place: 'FENS L045',
+        startsAt: DateTime.now().add(const Duration(days: 3)),
+      );
+      await settle();
+      expect(service.eventDocs[event!.id]!['createdBy'], me.id);
+
+      final AppState otherPhone = AppState(communityService: service);
+      addTearDown(otherPhone.dispose);
+      otherPhone.connectUser(other);
+      await settle();
+      expect(
+        otherPhone.events('c_robotics').map((ClubEvent e) => e.title),
+        contains('Soldering night'),
+      );
+      // Not an admin: cannot add events.
+      expect(
+        otherPhone.addEvent(
+          communityId: 'c_robotics',
+          title: 'Fake',
+          place: 'X',
+          startsAt: DateTime.now().add(const Duration(days: 1)),
+        ),
+        isNull,
+      );
+    });
+
+    test('event maps keep their fields', () {
+      final DateTime at = DateTime(2026, 12, 24, 18, 30);
+      final ClubEvent event = ClubEvent.fromMap('e1', <String, dynamic>{
+        'communityId': 'c_film',
+        'title': 'Screening',
+        'place': 'FASS',
+        'startsAt': at,
+        'goingIds': <String>['a', 'b', 'me'],
+      }, currentUserId: 'me');
+      expect(event.title, 'Screening');
+      expect(event.startsAt, at);
+      expect(event.goingCount, 2);
+      expect(event.isGoing, isTrue);
+      expect(event.going, 3);
+      expect(event.toMap()['communityId'], 'c_film');
+
+      final ClubEvent empty = ClubEvent.fromMap('e2', null);
+      expect(empty.title, '');
+      expect(empty.goingCount, 0);
     });
   });
 }

@@ -13,11 +13,13 @@ import 'package:sutory/state/app_state.dart';
 import 'package:sutory/utils/formatters.dart';
 import 'package:sutory/utils/validators.dart';
 
+import 'fakes/sample_data.dart';
+
 void main() {
   final DateTime now = DateTime(2026, 11, 12, 12);
   late AppState state;
 
-  setUp(() => state = AppState(now: now));
+  setUp(() => state = AppState(initialData: SampleData.data(now)));
 
   group('posts', () {
     test('sample posts are sorted newest first by default', () {

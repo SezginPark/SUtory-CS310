@@ -25,6 +25,7 @@ import 'package:sutory/widgets/private_badge.dart';
 import 'package:sutory/widgets/segmented_control.dart';
 import 'package:sutory/widgets/snowfall.dart';
 
+import 'fakes/sample_data.dart';
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_community.dart';
 import 'fakes/fake_image_service.dart';
@@ -40,6 +41,7 @@ SutoryApp testApp({
   FakeAuthService? authService,
 }) {
   return SutoryApp(
+    initialData: SampleData.data(),
     settings: settings,
     communityService: communityService,
     chatService: chatService,
@@ -1610,7 +1612,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the first login fills an empty database', (
+    testWidgets('after login the communities come from the database', (
       WidgetTester tester,
     ) async {
       final FakeCommunityService service = FakeCommunityService();
@@ -1618,7 +1620,6 @@ void main() {
       await logIn(tester);
       await openCommunities(tester);
 
-      expect(service.seedCount, 1);
       expect(service.docs.keys, contains('c_courses'));
       expect(find.text('su/Courses'), findsOneWidget);
     });

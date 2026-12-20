@@ -12,6 +12,7 @@ import 'fakes/fake_auth.dart';
 import 'fakes/fake_community.dart';
 import 'fakes/fake_image_service.dart';
 import 'fakes/fake_post_service.dart';
+import 'fakes/sample_data.dart';
 
 /// The admin account (admin.fatih@sabanciuniv.edu), the Admin panel, bans and
 /// deleting communities.
@@ -67,7 +68,7 @@ void main() {
 
     AppState stateFor(AppUser user) {
       final AppState state = AppState(
-        now: now,
+        initialData: SampleData.data(now),
         postService: posts,
         userService: users,
         communityService: communities,
@@ -254,6 +255,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         SutoryApp(
+          initialData: SampleData.data(),
           authService: FakeAuthService()..unverifiedEmails.add(AppAdmin.email),
           userService: users ?? FakeUserService(),
           postService: posts ?? FakePostService(),
@@ -328,6 +330,32 @@ void main() {
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(find.text('Log In'), findsOneWidget);
+    });
+
+    testWidgets('a ban takes effect right away, and so does lifting it', (
+      WidgetTester tester,
+    ) async {
+      final FakeUserService users = FakeUserService();
+      final String troll = fakeUid('troll@sabanciuniv.edu');
+      await pumpAs(tester, email: 'troll@sabanciuniv.edu', users: users);
+      expect(find.text('Home'), findsOneWidget);
+
+      // A moderator bans the user while they are in the app, even on a
+      // screen opened on top of Home.
+      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await users.setBanned(troll, true, byUid: 'uid_admin');
+      await tester.pumpAndSettle();
+      expect(find.text('Your account is banned'), findsOneWidget);
+      expect(find.text('Home'), findsNothing);
+
+      // The ban is lifted: the app opens again.
+      await users.setBanned(troll, false, byUid: 'uid_admin');
+      await tester.pumpAndSettle();
+      expect(find.text('Your account is banned'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
     });
   });
 }

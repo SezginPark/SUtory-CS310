@@ -11,6 +11,7 @@ import 'package:sutory/state/app_state.dart';
 
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_post_service.dart';
+import 'fakes/sample_data.dart';
 import 'widget_test.dart'
     show logIn, pumpApp, showAllCommunities, tapName, tapVisible;
 
@@ -57,7 +58,7 @@ void main() {
     service = FakePostService();
     users = FakeUserService(<AppUser>[me, other]);
     state = AppState(
-      now: now,
+      initialData: SampleData.data(now),
       postService: service,
       userService: users,
       loadUser: (String id) async => id == other.id ? other : null,

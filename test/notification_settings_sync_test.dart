@@ -5,6 +5,7 @@ import 'package:sutory/state/app_state.dart';
 
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_post_service.dart';
+import 'fakes/sample_data.dart';
 
 /// The notification types a user turns off are saved with the user, so they
 /// stay off after a restart and on another phone.
@@ -30,6 +31,7 @@ void main() {
   /// A new phone (or the app opened again) where the user logs in.
   Future<AppState> phone() async {
     final AppState state = AppState(
+      initialData: SampleData.data(),
       postService: FakePostService(),
       userService: users,
     );
@@ -82,6 +84,7 @@ void main() {
 
   test('nothing is saved before login', () async {
     final AppState state = AppState(
+      initialData: SampleData.data(),
       postService: FakePostService(),
       userService: users,
     );

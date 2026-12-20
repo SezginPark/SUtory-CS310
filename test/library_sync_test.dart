@@ -7,6 +7,7 @@ import 'package:sutory/state/app_state.dart';
 import 'fakes/fake_auth.dart';
 import 'fakes/fake_community.dart';
 import 'fakes/fake_post_service.dart';
+import 'fakes/sample_data.dart';
 
 /// Things a user keeps after the app is closed: saved posts, "I'm going"
 /// and the communities they created.
@@ -37,6 +38,7 @@ void main() {
   /// A new phone (or the app opened again) where [account] logs in.
   Future<AppState> phone(AppUser account) async {
     final AppState state = AppState(
+      initialData: SampleData.data(),
       postService: FakePostService(),
       communityService: communities,
       userService: users,

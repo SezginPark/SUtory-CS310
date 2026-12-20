@@ -5,6 +5,7 @@ import 'package:sutory/models/post.dart';
 import 'package:sutory/state/app_state.dart';
 
 import 'fakes/fake_post_service.dart';
+import 'fakes/sample_data.dart';
 
 /// AppState together with a fake Firestore: after login, posts, comments
 /// and votes are saved there, and posts from other phones show up.
@@ -45,7 +46,7 @@ void main() {
   setUp(() {
     service = FakePostService();
     state = AppState(
-      now: now,
+      initialData: SampleData.data(now),
       postService: service,
       loadUser: (String id) async => id == other.id ? other : null,
     );
