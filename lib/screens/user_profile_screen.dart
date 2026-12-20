@@ -59,11 +59,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         color: blocked ? null : context.palette.error,
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        blocked ? 'Unblock ${user.handle}' : 'Block ${user.handle}',
-                        style: blocked
-                            ? null
-                            : TextStyle(color: context.palette.error),
+                      Flexible(
+                        child: Text(
+                          blocked
+                              ? 'Unblock ${user.handle}'
+                              : 'Block ${user.handle}',
+                          overflow: TextOverflow.ellipsis,
+                          style: blocked
+                              ? null
+                              : TextStyle(color: context.palette.error),
+                        ),
                       ),
                     ],
                   ),
