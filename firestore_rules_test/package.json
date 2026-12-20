@@ -1,0 +1,14 @@
+{
+  "name": "sutory-firestore-rules-test",
+  "private": true,
+  "description": "Checks firestore.rules in the Firestore emulator. Run: npm install && npm test",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-sutory \"node rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.0",
+    "firebase": "^10.0.0",
+    "firebase-tools": "^13.0.0"
+  }
+}
