@@ -70,6 +70,16 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in chatId.split('--');
     }
 
+    // Neither user of the chat blocked the signed-in user (blockedUserIds
+    // in their profile).
+    function notBlockedIn(chatId) {
+      let ids = chatId.split('--');
+      return !(me() in get(/databases/$(database)/documents/users/$(ids[0]))
+              .data.get('blockedUserIds', []))
+          && !(me() in get(/databases/$(database)/documents/users/$(ids[1]))
+              .data.get('blockedUserIds', []));
+    }
+
     match /chats/{chatId} {
       // Checked on the saved users, so the Messages list query
       // (userIds array-contains me) is allowed.
@@ -81,8 +91,10 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if inChat(chatId);
         // A message is sent as the signed-in user and cannot be changed.
+        // Nobody can message a user who blocked them.
         allow create: if inChat(chatId)
-            && request.resource.data.senderId == request.auth.uid;
+            && request.resource.data.senderId == request.auth.uid
+            && notBlockedIn(chatId);
         allow update, delete: if false;
       }
     }

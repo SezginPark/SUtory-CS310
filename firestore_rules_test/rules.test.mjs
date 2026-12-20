@@ -9,6 +9,9 @@ await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
   await setDoc(doc(d,'comments/k1'),{authorId:'bob',postId:'p1',content:'hi',parentId:null});
   await setDoc(doc(d,'comments/k2'),{authorId:'carol',postId:'p1',content:'reply',parentId:'k1'});
   await setDoc(doc(d,'notifications/n1'),{actorId:'bob',recipientId:'alice',type:'upvote',isRead:false});
+  await setDoc(doc(d,'users/alice'),{username:'alice'});
+  await setDoc(doc(d,'users/bob'),{username:'bob'});
+  await setDoc(doc(d,'users/carol'),{username:'carol',blockedUserIds:['alice']});
 });
 let ok=0,bad=0; const t=async(name,p,expect)=>{try{await (expect?assertSucceeds(p):assertFails(p));ok++;}catch(e){bad++;console.log('FAIL',name,e.message.slice(0,200));}};
 await t('unauth read', getDoc(doc(U,'posts/p1')), false);
@@ -58,6 +61,7 @@ await t('user writes other doc', setDoc(doc(A,'users/bob'),{username:'a'},{merge
 await t('chat create', (async()=>{const b=writeBatch(A);b.set(doc(A,'chats/alice--bob/messages/m1'),{senderId:'alice',text:'hi',sentAt:serverTimestamp()});b.set(doc(A,'chats/alice--bob'),{userIds:['alice','bob'],lastText:'hi'},{merge:true});await b.commit();})(), true);
 await t('chat list query', getDocs(query(collection(B,'chats'),where('userIds','array-contains','bob'))), true);
 await t('chat read by outsider', getDocs(collection(C,'chats/alice--bob/messages')), false);
+await t('message someone who blocked you', (async()=>{const b=writeBatch(A);b.set(doc(A,'chats/alice--carol/messages/m1'),{senderId:'alice',text:'hi',sentAt:serverTimestamp()});b.set(doc(A,'chats/alice--carol'),{userIds:['alice','carol'],lastText:'hi'},{merge:true});await b.commit();})(), false);
 await t('unknown collection', setDoc(doc(A,'other/x'),{a:1}), false);
 console.log(`passed ${ok}, failed ${bad}`);
 await env.cleanup(); process.exit(bad?1:0);
