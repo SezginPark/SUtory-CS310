@@ -218,7 +218,7 @@ void main() {
     tearDown(() => controller.dispose());
 
     test('the admin logs in without verifying the email', () async {
-      await controller.signIn(email: AppAdmin.email, password: '123456789');
+      await controller.signIn(email: AppAdmin.email, password: 'any-password');
       expect(controller.status, AuthStatus.signedIn);
       expect(controller.profile!.username, 'admin_fatih');
     });
@@ -265,7 +265,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), email);
-      await tester.enterText(find.byType(TextFormField).at(1), '123456789');
+      await tester.enterText(find.byType(TextFormField).at(1), 'any-password');
       await tester.tap(find.text('Log In'));
       await tester.pumpAndSettle();
     }
