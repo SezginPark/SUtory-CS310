@@ -13,7 +13,7 @@ import 'fakes/fake_community.dart';
 import 'fakes/fake_image_service.dart';
 import 'fakes/fake_post_service.dart';
 
-/// The admin account (admin@sabanciuniv.edu), the Admin panel, bans and
+/// The admin account (admin.fatih@sabanciuniv.edu), the Admin panel, bans and
 /// deleting communities.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
@@ -219,7 +219,7 @@ void main() {
     test('the admin logs in without verifying the email', () async {
       await controller.signIn(email: AppAdmin.email, password: '123456789');
       expect(controller.status, AuthStatus.signedIn);
-      expect(controller.profile!.username, 'admin');
+      expect(controller.profile!.username, 'admin_fatih');
     });
 
     test('a banned user cannot log in', () async {
