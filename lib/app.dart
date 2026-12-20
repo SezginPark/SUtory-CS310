@@ -11,11 +11,9 @@ import 'services/post_service.dart';
 import 'services/push_service.dart';
 import 'services/user_service.dart';
 import 'state/app_state.dart';
-import 'state/app_state_scope.dart';
 import 'state/auth_controller.dart';
 import 'state/initial_data.dart';
 import 'state/settings_controller.dart';
-import 'state/settings_scope.dart';
 import 'theme/app_theme.dart';
 import 'widgets/snowfall.dart';
 
@@ -149,45 +147,43 @@ class _SutoryAppState extends State<SutoryApp> {
         ChangeNotifierProvider<AuthController>.value(value: _auth),
         Provider<ImageService>.value(value: _imageService),
         Provider<ChatService>.value(value: _chatService),
+        // The main data (communities, posts, comments, events, chats...)
+        // and the user's settings are shared with Provider too.
+        ChangeNotifierProvider<AppState>.value(value: _appState),
+        ChangeNotifierProvider<SettingsController>.value(value: _settings),
       ],
-      child: SettingsScope(
-        notifier: _settings,
-        child: AppStateScope(
-          notifier: _appState,
-          // Only the theme mode rebuilds MaterialApp, not every state change.
-          child: ListenableBuilder(
-            listenable: _settings,
+      // Only the theme mode rebuilds MaterialApp, not every state change.
+      child: ListenableBuilder(
+        listenable: _settings,
+        builder: (BuildContext context, Widget? child) {
+          return MaterialApp(
+            navigatorKey: _navigatorKey,
+            title: 'SUtory',
+            debugShowCheckedModeBanner: false,
+            // Christmas mode also dresses the app in red and pine
+            // green.
+            theme: _settings.snowEnabled
+                ? AppTheme.christmasLight
+                : AppTheme.light,
+            darkTheme: _settings.snowEnabled
+                ? AppTheme.christmasDark
+                : AppTheme.dark,
+            themeMode: _settings.themeMode,
+            initialRoute: AppRoutes.login,
+            routes: AppRoutes.routes,
+            // The snow is drawn above every screen. It is skipped when
+            // the phone asks for fewer animations.
             builder: (BuildContext context, Widget? child) {
-              return MaterialApp(
-                navigatorKey: _navigatorKey,
-                title: 'SUtory',
-                debugShowCheckedModeBanner: false,
-                // Christmas mode also dresses the app in red and pine
-                // green.
-                theme: _settings.snowEnabled
-                    ? AppTheme.christmasLight
-                    : AppTheme.light,
-                darkTheme: _settings.snowEnabled
-                    ? AppTheme.christmasDark
-                    : AppTheme.dark,
-                themeMode: _settings.themeMode,
-                initialRoute: AppRoutes.login,
-                routes: AppRoutes.routes,
-                // The snow is drawn above every screen. It is skipped when
-                // the phone asks for fewer animations.
-                builder: (BuildContext context, Widget? child) {
-                  final bool showSnow =
-                      _settings.snowEnabled &&
-                      !MediaQuery.of(context).disableAnimations;
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[child!, if (showSnow) const Snowfall()],
-                  );
-                },
+              final bool showSnow =
+                  _settings.snowEnabled &&
+                  !MediaQuery.of(context).disableAnimations;
+              return Stack(
+                fit: StackFit.expand,
+                children: <Widget>[child!, if (showSnow) const Snowfall()],
               );
             },
-          ),
-        ),
+          );
+        },
       ),
     );
   }
