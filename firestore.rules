@@ -180,6 +180,26 @@ service cloud.firestore {
       allow delete: if student() && isModerator();
     }
 
+    // events/{id}: club events. Only the club's admins create, change or
+    // delete them; everyone else can only add or remove themselves from
+    // the people going (goingIds).
+    match /events/{eventId} {
+      allow read: if student();
+      allow create: if student()
+          && isAdminOf(request.resource.data.communityId)
+          && request.resource.data.createdBy == me()
+          && request.resource.data.get('goingIds', []).size() == 0
+          && textUpTo('title', 80)
+          && textUpTo('place', 80);
+      allow update: if student() && (
+          (isAdminOf(resource.data.communityId)
+              && request.resource.data.communityId == resource.data.communityId)
+          || (changed().hasOnly(['goingIds'])
+              && onlyMeAddedOrRemovedIn('goingIds')));
+      allow delete: if student()
+          && (isAdminOf(resource.data.communityId) || isModerator());
+    }
+
     // posts/{id}: only the author edits a post. Others can only set their
     // own vote, poll answer or report (reports.{uid}). Community admins can
     // pin a post, keep a reported one (clear its reports) or remove it.

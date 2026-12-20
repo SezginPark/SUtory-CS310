@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/club_event.dart';
 import '../models/community.dart';
 
 /// Thrown by a [CommunityService] with a message that can be shown to the
@@ -35,10 +36,18 @@ abstract class CommunityService {
   /// Gives a member the admin role, or takes it away.
   Future<void> setAdmin(String communityId, String userId, bool admin);
 
-  /// Adds [communities] to the database if it has none yet, so a new
-  /// Firebase project starts with the same boards as the app. Returns
-  /// whether anything was added.
-  Future<bool> seedIfEmpty(List<Community> communities);
+  /// The events of the official clubs, as seen by [userId] (whether they
+  /// are going). Updates live like the communities.
+  Stream<List<ClubEvent>> watchEvents({required String userId});
+
+  /// A new, unused id for an event.
+  String newEventId();
+
+  /// Saves a new event; [creatorId] is the club admin who made it.
+  Future<void> addEvent(ClubEvent event, {required String creatorId});
+
+  /// Adds [userId] to the people going to the event, or removes them.
+  Future<void> setGoing(String eventId, String userId, bool going);
 
   /// A new, unused id for a community, so it can be shown before it is
   /// saved.
@@ -112,25 +121,65 @@ class FirestoreCommunityService implements CommunityService {
     });
   }
 
+  CollectionReference<Map<String, dynamic>> get _events =>
+      _db.collection('events');
+
   @override
-  Future<bool> seedIfEmpty(List<Community> communities) async {
+  Stream<List<ClubEvent>> watchEvents({required String userId}) {
+    return _events
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
+          return <ClubEvent>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+                in snapshot.docs)
+              ClubEvent.fromMap(
+                doc.id,
+                _withDates(doc.data()),
+                currentUserId: userId,
+              ),
+          ];
+        })
+        .handleError((Object error) => throw _wrap(error));
+  }
+
+  @override
+  String newEventId() => _events.doc().id;
+
+  @override
+  Future<void> addEvent(ClubEvent event, {required String creatorId}) async {
     try {
-      final QuerySnapshot<Map<String, dynamic>> existing = await _communities
-          .limit(1)
-          .get();
-      if (existing.docs.isNotEmpty) return false;
-      final WriteBatch batch = _db.batch();
-      for (int i = 0; i < communities.length; i++) {
-        batch.set(_communities.doc(communities[i].id), <String, dynamic>{
-          ...communities[i].toMap(),
-          'position': i,
-        });
-      }
-      await batch.commit();
-      return true;
+      await _events.doc(event.id).set(<String, dynamic>{
+        ...event.toMap(),
+        'createdBy': creatorId,
+        'goingIds': <String>[],
+      });
     } catch (error) {
       throw _wrap(error);
     }
+  }
+
+  @override
+  Future<void> setGoing(String eventId, String userId, bool going) async {
+    try {
+      await _events.doc(eventId).update(<String, Object?>{
+        'goingIds': going
+            ? FieldValue.arrayUnion(<String>[userId])
+            : FieldValue.arrayRemove(<String>[userId]),
+      });
+    } catch (error) {
+      throw _wrap(error);
+    }
+  }
+
+  /// Firestore returns dates as Timestamps; the models expect DateTime.
+  static Map<String, dynamic> _withDates(Map<String, dynamic> data) {
+    return <String, dynamic>{
+      for (final MapEntry<String, dynamic> entry in data.entries)
+        entry.key: switch (entry.value) {
+          final Timestamp time => time.toDate(),
+          final Object? other => other,
+        },
+    };
   }
 
   @override
