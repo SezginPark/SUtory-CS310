@@ -26,6 +26,10 @@ class FakeAuthService implements AuthService {
   /// How many verification emails were "sent".
   int verificationEmailsSent = 0;
 
+  /// Accounts that log in with an unverified email, like the admin
+  /// account (its address has no mailbox).
+  final Set<String> unverifiedEmails = <String>{};
+
   @override
   Stream<AuthAccount?> accountChanges() async* {
     yield _current;
@@ -43,7 +47,8 @@ class FakeAuthService implements AuthService {
     if (password == fakeWrongPassword) {
       throw const AuthException('Wrong email or password.');
     }
-    final bool verified = !_signedUpEmails.contains(email);
+    final bool verified =
+        !_signedUpEmails.contains(email) && !unverifiedEmails.contains(email);
     return _setCurrent(
       AuthAccount(uid: fakeUid(email), email: email, emailVerified: verified),
     );
@@ -138,6 +143,39 @@ class FakeUserService implements UserService {
   @override
   Future<void> setPostHidden(String uid, String postId, bool value) async {
     _setInList(hidden.putIfAbsent(uid, () => <String>[]), postId, value);
+  }
+
+  /// `bans/{uid}`: who banned each banned user.
+  final Map<String, String> bans = <String, String>{};
+  final StreamController<Set<String>> _banChanges =
+      StreamController<Set<String>>.broadcast();
+
+  @override
+  Stream<Set<String>> watchBannedUserIds() async* {
+    yield bans.keys.toSet();
+    yield* _banChanges.stream;
+  }
+
+  @override
+  Future<bool> isBanned(String uid) async => bans.containsKey(uid);
+
+  @override
+  Future<void> setBanned(
+    String uid,
+    bool banned, {
+    required String byUid,
+  }) async {
+    if (banned) {
+      bans[uid] = byUid;
+    } else {
+      bans.remove(uid);
+    }
+    _banChanges.add(bans.keys.toSet());
+  }
+
+  @override
+  Stream<List<AppUser>> watchAllUsers() async* {
+    yield users.values.toList();
   }
 
   @override

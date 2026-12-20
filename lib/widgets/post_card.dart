@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../utils/share_links.dart';
 import 'community_avatar.dart';
+import 'dialogs/ban_user_dialog.dart';
 import 'dialogs/delete_post_dialog.dart';
 import 'dialogs/report_post_dialog.dart';
 import 'double_tap_upvote.dart';
@@ -111,7 +112,8 @@ class PostCard extends StatelessWidget {
               if (showPinned && post.isPinned) const _PinnedLabel(),
               // Only the author and the admins still see a post hidden by
               // reports; they are told why the others do not.
-              if (post.isHiddenByReports) _ReportedLabel(count: post.reportCount),
+              if (post.isHiddenByReports)
+                _ReportedLabel(count: post.reportCount),
               Row(
                 children: <Widget>[
                   if (namesCommunity)
@@ -349,6 +351,31 @@ class PostCard extends StatelessWidget {
           onSelected: () => _delete(context),
         )
       else ...<_MenuAction>[
+        // Hidden after enough reports: the community's admins decide.
+        if (post.isHiddenByReports && state.canModerate(post))
+          _MenuAction(
+            label: 'Make visible',
+            icon: Icons.visibility_outlined,
+            onSelected: () {
+              state.keepReportedPost(post.id);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('The post is visible again.')),
+                );
+            },
+          ),
+        if (state.canBan(post.authorId) && !state.isBanned(post.authorId))
+          _MenuAction(
+            label: 'Ban user',
+            icon: Icons.block_rounded,
+            destructive: true,
+            onSelected: () async {
+              final String handle = state.userById(post.authorId).handle;
+              if (!await confirmBan(context, handle)) return;
+              state.setBanned(post.authorId, banned: true);
+            },
+          ),
         if (state.canModerate(post))
           _MenuAction(
             label: 'Remove post',

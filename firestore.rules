@@ -8,7 +8,11 @@ rules_version = '2';
 // a community). Community admins can also manage their community and
 // remove posts and comments in it. App moderators (config/moderators,
 // changed only in the Firebase console) read every report and can remove
-// any post or comment. Texts have the same length limits as
+// any post or comment. The admin account (admin@sabanciuniv.edu, see
+// AppAdmin in the app) is a moderator too and needs no email
+// verification. Moderators ban users (bans/{uid}) and delete
+// communities; a banned user can no longer read or write anything.
+// Texts have the same length limits as
 // in the app. The Cloud Functions use the Admin SDK and are not limited
 // by these rules.
 service cloud.firestore {
@@ -22,13 +26,28 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
-    // A logged-in student or alumnus whose university email is verified.
-    // Only their own profile can be written before that (at sign up).
+    // The SUtory admin account. Its address has no mailbox, so it is
+    // never verified; the account was made by the project owners.
+    function isAppAdmin() {
+      return signedIn()
+          && request.auth.token.get('email', '') == 'admin@sabanciuniv.edu';
+    }
+
+    // Not banned by a moderator (bans/{uid}).
+    function notBanned() {
+      return !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+    }
+
+    // A logged-in student or alumnus whose university email is verified
+    // (or the admin account), and who is not banned. Only their own
+    // profile can be written before that (at sign up).
     function student() {
       return signedIn()
-          && request.auth.token.email_verified == true
-          && request.auth.token.email.lower()
-              .matches('.+@(alumni[.])?sabanciuniv[.]edu');
+          && notBanned()
+          && (isAppAdmin()
+              || (request.auth.token.email_verified == true
+                  && request.auth.token.email.lower()
+                      .matches('.+@(alumni[.])?sabanciuniv[.]edu')));
     }
 
     // A text field of the new data is missing, empty or not longer than
@@ -75,10 +94,12 @@ service cloud.firestore {
           && request.resource.data.authorId == me();
     }
 
-    // An app moderator: listed in config/moderators.
+    // An app moderator: the admin account, or listed in
+    // config/moderators.
     function isModerator() {
       let path = /databases/$(database)/documents/config/moderators;
-      return exists(path) && me() in get(path).data.get('uids', []);
+      return isAppAdmin()
+          || (exists(path) && me() in get(path).data.get('uids', []));
     }
 
     // An admin of the community the post is in.
@@ -155,7 +176,8 @@ service cloud.firestore {
               && onlyMeAddedOrRemovedIn('requestIds')
               && (request.resource.data.get('memberCount', 0)
                   - resource.data.get('memberCount', 0)) in [-1, 0, 1]));
-      allow delete: if false;
+      // Only the app moderators delete communities (Admin panel).
+      allow delete: if student() && isModerator();
     }
 
     // posts/{id}: only the author edits a post. Others can only set their
@@ -229,6 +251,18 @@ service cloud.firestore {
           && reportId == request.resource.data.get(
               'commentId', request.resource.data.postId) + '_' + me();
       allow read, delete: if student() && isModerator();
+    }
+
+    // bans/{uid}: users an app moderator banned. Everyone signed in can
+    // read them (the app hides banned users' posts, and a banned user
+    // learns about the ban at login); only moderators ban and unban, and
+    // never themselves.
+    match /bans/{userId} {
+      allow read: if signedIn();
+      allow create, update: if student() && isModerator()
+          && userId != me()
+          && request.resource.data.bannedBy == me();
+      allow delete: if student() && isModerator();
     }
 
     // config/moderators: the uids of the app moderators. Only a moderator

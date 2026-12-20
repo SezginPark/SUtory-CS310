@@ -17,6 +17,7 @@ import '../services/community_service.dart';
 import '../services/post_service.dart';
 import '../services/push_service.dart';
 import '../services/user_service.dart';
+import '../utils/app_admin.dart';
 
 /// How a list of posts is ordered.
 enum PostSort {
@@ -132,7 +133,17 @@ class AppState extends ChangeNotifier {
   StreamSubscription<List<Comment>>? _commentsSubscription;
   StreamSubscription<List<AppNotification>>? _notificationsSubscription;
   StreamSubscription<List<ReportRecord>>? _reportsSubscription;
+  StreamSubscription<Set<String>>? _bansSubscription;
+  StreamSubscription<List<AppUser>>? _allUsersSubscription;
   bool _disposed = false;
+
+  /// Users an app moderator banned (`bans/{uid}`). Their posts and
+  /// comments are hidden, and they cannot use the app.
+  Set<String> _bannedUserIds = <String>{};
+
+  /// Every profile, for the Users list of the Admin panel. Only loaded for
+  /// moderators.
+  List<AppUser> _allUsers = <AppUser>[];
 
   /// Whether the current user is an app moderator (see [isModerator]).
   bool _isModerator = false;
@@ -170,6 +181,10 @@ class AppState extends ChangeNotifier {
     _putUser(profile);
     _connectCommunities(profile.id);
     _loadLibrary(profile.id);
+    _watchBans();
+    // The admin account is always a moderator (see AppAdmin); others are
+    // looked up below.
+    _isModerator = AppAdmin.isAdminEmail(profile.email);
     final PostService? service = _postService;
     if (service == null) {
       notifyListeners();
@@ -179,8 +194,9 @@ class AppState extends ChangeNotifier {
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
     _reportsSubscription?.cancel();
-    _isModerator = false;
+    _allUsersSubscription?.cancel();
     _reports = <ReportRecord>[];
+    _allUsers = <AppUser>[];
     // The sample notifications are about the placeholder user. A real
     // account sees only its own notifications, which come from Firestore.
     _notifications = <AppNotification>[];
@@ -196,8 +212,51 @@ class AppState extends ChangeNotifier {
         .listen(_onRemoteNotifications, onError: _onRemoteError);
     final PushService? push = _pushService;
     if (push != null) unawaited(_runSave(() => push.register(profile.id)));
-    _checkModerator(service, profile.id);
+    if (_isModerator) {
+      _becomeModerator(service);
+    } else {
+      _checkModerator(service, profile.id);
+    }
     notifyListeners();
+  }
+
+  /// Keeps [_bannedUserIds] up to date.
+  void _watchBans() {
+    final UserService? service = _userService;
+    _bansSubscription?.cancel();
+    _bansSubscription = null;
+    _bannedUserIds = <String>{};
+    if (service == null) return;
+    _bansSubscription = service.watchBannedUserIds().listen((Set<String> ids) {
+      _bannedUserIds = ids;
+      notifyListeners();
+    }, onError: _onRemoteError);
+  }
+
+  /// Makes the user a moderator and starts listening to the reports, so a
+  /// new report shows up on the Admin panel right away, and to the users.
+  void _becomeModerator(PostService service) {
+    _isModerator = true;
+    _reportsSubscription?.cancel();
+    _reportsSubscription = service.watchReports().listen((
+      List<ReportRecord> reports,
+    ) {
+      _reports = reports;
+      notifyListeners();
+    }, onError: _onRemoteError);
+    final UserService? users = _userService;
+    if (users != null) {
+      _allUsersSubscription?.cancel();
+      _allUsersSubscription = users.watchAllUsers().listen((
+        List<AppUser> list,
+      ) {
+        _allUsers = list;
+        for (final AppUser user in list) {
+          _putUser(user);
+        }
+        notifyListeners();
+      }, onError: _onRemoteError);
+    }
   }
 
   /// Finds out whether the user is an app moderator, and if so loads the
@@ -207,13 +266,7 @@ class AppState extends ChangeNotifier {
       try {
         final bool moderator = await service.isModerator(userId);
         if (_disposed || _userId != userId || !moderator) return;
-        _isModerator = true;
-        _reportsSubscription = service.watchReports().listen((
-          List<ReportRecord> reports,
-        ) {
-          _reports = reports;
-          notifyListeners();
-        }, onError: _onRemoteError);
+        _becomeModerator(service);
         notifyListeners();
       } catch (error) {
         _onRemoteError(error);
@@ -456,6 +509,8 @@ class AppState extends ChangeNotifier {
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
     _reportsSubscription?.cancel();
+    _bansSubscription?.cancel();
+    _allUsersSubscription?.cancel();
     super.dispose();
   }
 
@@ -552,6 +607,7 @@ class AppState extends ChangeNotifier {
   /// whose community no longer exists stays visible.
   bool canSeePost(Post post) {
     if (isBlocked(post.authorId)) return false;
+    if (isBanned(post.authorId) && !_isModerator) return false;
     if (isPostHidden(post.id)) return false;
     if (!isOwnPost(post) &&
         _hiddenByReports(
@@ -1231,6 +1287,101 @@ class AppState extends ChangeNotifier {
     _closeReports(item);
   }
 
+  /// A moderator bans the author of a reported post or comment: the
+  /// content is removed, the reports are closed and the author can no
+  /// longer use the app.
+  void banAuthor(ReportedItem item) {
+    if (!_isModerator) return;
+    setBanned(item.authorId, banned: true);
+    moderatorRemove(item);
+  }
+
+  // ---------------------------------------------------------------- bans
+
+  /// Whether an app moderator banned [userId].
+  bool isBanned(String userId) => _bannedUserIds.contains(userId);
+
+  /// The banned users, for the Admin panel.
+  List<AppUser> get bannedUsers => <AppUser>[
+    for (final String id in _bannedUserIds) userById(id),
+  ];
+
+  /// Every known user, by name, for the Users list of the Admin panel.
+  List<AppUser> get allUsers {
+    final Map<String, AppUser> byId = <String, AppUser>{
+      for (final AppUser user in _allUsers) user.id: user,
+      for (final String id in _bannedUserIds) id: userById(id),
+    };
+    return byId.values.toList()..sort(
+      (AppUser a, AppUser b) =>
+          a.username.toLowerCase().compareTo(b.username.toLowerCase()),
+    );
+  }
+
+  /// Whether the current user may ban [userId]: a moderator, never
+  /// themselves or the admin account.
+  bool canBan(String userId) {
+    if (!_isModerator || userId == currentUserId) return false;
+    return !AppAdmin.isAdminEmail(userById(userId).email);
+  }
+
+  /// How many open reports are about content written by [userId].
+  int reportsAgainst(String userId) => <String>{
+    for (final ReportRecord report in _reports)
+      if (report.authorId == userId) report.id,
+  }.length;
+
+  /// A moderator bans [userId], or lifts the ban. A banned user cannot log
+  /// in, and their posts and comments are hidden from everyone.
+  void setBanned(String userId, {required bool banned}) {
+    if (!canBan(userId) || isBanned(userId) == banned) return;
+    _bannedUserIds = banned
+        ? <String>{..._bannedUserIds, userId}
+        : <String>{
+            for (final String id in _bannedUserIds)
+              if (id != userId) id,
+          };
+    final UserService? service = _userService;
+    if (service != null && isConnected) {
+      final String byUid = currentUserId;
+      unawaited(
+        _runSave(() => service.setBanned(userId, banned, byUid: byUid)),
+      );
+    }
+    notifyListeners();
+  }
+
+  /// A moderator deletes a community with all of its posts.
+  void deleteCommunity(String communityId) {
+    if (!_isModerator || communityById(communityId) == null) return;
+    final Set<String> postIds = <String>{
+      for (final Post post in _posts)
+        if (post.communityId == communityId) post.id,
+    };
+    for (final String postId in postIds) {
+      if (_remotePostIds.contains(postId)) {
+        _save((PostService service) => service.deletePost(postId));
+      }
+    }
+    _posts = <Post>[
+      for (final Post post in _posts)
+        if (post.communityId != communityId) post,
+    ];
+    _comments = <Comment>[
+      for (final Comment comment in _comments)
+        if (!postIds.contains(comment.postId)) comment,
+    ];
+    _communities = <Community>[
+      for (final Community community in _communities)
+        if (community.id != communityId) community,
+    ];
+    final CommunityService? service = _connectedCommunityService;
+    if (service != null) {
+      unawaited(_runSave(() => service.deleteCommunity(communityId)));
+    }
+    notifyListeners();
+  }
+
   void _closeReports(ReportedItem item) {
     final Set<String> ids = <String>{
       for (final ReportRecord report in item.reports) report.id,
@@ -1386,7 +1537,11 @@ class AppState extends ChangeNotifier {
   /// Reports another user's post with a [reason] (a `ReportReason` name).
   /// The report is saved in Firestore for the moderators and the post is
   /// hidden for the user who reported it.
-  void reportPost(String postId, {required String reason, String details = ''}) {
+  void reportPost(
+    String postId, {
+    required String reason,
+    String details = '',
+  }) {
     final Post? post = postById(postId);
     if (post == null || isOwnPost(post) || post.reportedByMe) return;
     _reportedPostIds.add(postId);
@@ -1542,6 +1697,7 @@ class AppState extends ChangeNotifier {
   bool _showComment(Comment comment) {
     if (isOwnComment(comment)) return true;
     if (isBlocked(comment.authorId)) return false;
+    if (isBanned(comment.authorId) && !_isModerator) return false;
     final Post? post = postById(comment.postId);
     return !_hiddenByReports(
       reportedByMe: comment.reportedByMe,

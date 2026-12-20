@@ -116,6 +116,12 @@ class FakeCommunityService implements CommunityService {
     _changes.add(null);
   }
 
+  @override
+  Future<void> deleteCommunity(String communityId) async {
+    docs.remove(communityId);
+    _changes.add(null);
+  }
+
   Future<void> _write(
     String communityId,
     void Function(Map<String, dynamic> doc) change,

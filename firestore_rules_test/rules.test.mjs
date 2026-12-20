@@ -105,6 +105,31 @@ await t('moderator clears reports', updateDoc(doc(M,'posts/p5'),{reports:deleteF
 await t('moderator removes a post', deleteDoc(doc(M,'posts/p5')), true);
 await t('user closes a report', deleteDoc(doc(A,'reports/k3_alice')), false);
 await t('moderator closes a report', deleteDoc(doc(M,'reports/k3_alice')), true);
+// The admin account: an unverified admin@sabanciuniv.edu is a moderator.
+const ADM=env.authenticatedContext('admin',{email:'admin@sabanciuniv.edu',email_verified:false}).firestore();
+const FAKE=env.authenticatedContext('fakeadmin',{email:'admin@gmail.com',email_verified:false}).firestore();
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  await setDoc(doc(d,'posts/p6'),{authorId:'bob',communityId:'c1',title:'bad',content:'bad'});
+  await setDoc(doc(d,'communities/c9'),{name:'C9',adminIds:['alice'],memberIds:['alice'],requestIds:[],memberCount:1});
+});
+await t('admin reads posts unverified', getDoc(doc(ADM,'posts/p6')), true);
+await t('other unverified email reads', getDoc(doc(FAKE,'posts/p6')), false);
+await t('admin lists reports', getDocs(collection(ADM,'reports')), true);
+await t('admin removes any post', deleteDoc(doc(ADM,'posts/p6')), true);
+await t('user deletes a community', deleteDoc(doc(A,'communities/c9')), false);
+await t('admin deletes a community', deleteDoc(doc(ADM,'communities/c9')), true);
+// Bans.
+await t('user bans bob', setDoc(doc(A,'bans/bob'),{bannedBy:'alice'}), false);
+await t('admin bans as other', setDoc(doc(ADM,'bans/bob'),{bannedBy:'mod'}), false);
+await t('admin bans himself', setDoc(doc(ADM,'bans/admin'),{bannedBy:'admin'}), false);
+await t('admin bans bob', setDoc(doc(ADM,'bans/bob'),{bannedBy:'admin'}), true);
+await t('everyone reads bans', getDocs(collection(A,'bans')), true);
+await t('banned bob reads his ban', getDoc(doc(B,'bans/bob')), true);
+await t('banned bob reads posts', getDoc(doc(B,'posts/p1')), false);
+await t('banned bob posts', setDoc(doc(B,'posts/p7'),{authorId:'bob',communityId:'c1',title:'a',content:'b'}), false);
+await t('banned bob lifts his ban', deleteDoc(doc(B,'bans/bob')), false);
+await t('moderator unbans bob', deleteDoc(doc(M,'bans/bob')), true);
+await t('unbanned bob reads posts', getDoc(doc(B,'posts/p1')), true);
 await t('unknown collection', setDoc(doc(A,'other/x'),{a:1}), false);
 console.log(`passed ${ok}, failed ${bad}`);
 await env.cleanup(); process.exit(bad?1:0);
