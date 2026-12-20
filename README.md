@@ -23,7 +23,7 @@ SUtory aims to fill this gap with a simple, campus-only space where:
 - **Comments and replies:** threaded discussions with upvote/downvote
 - **Search:** find posts and communities, with filtering
 - **Profile:** your posts, comments, and karma
-- **Moderation:** swearing is allowed. A post someone does not want to see can be hidden for them (**Hide post**, no report). Users report posts and comments (spam, harassment, inappropriate content) and can block users. Reported content is hidden for the reporter at once and for everyone after 3 reports; the community admins see it under **Reports** on the community page and remove it or keep it
+- **Moderation:** swearing is allowed. A post someone does not want to see can be hidden for them (**Hide post**, no report). Users report posts and comments (spam, harassment, inappropriate content) and can block users. Reported content is hidden for the reporter at once and for everyone after 3 reports; the community admins see it under **Reports** on the community page and remove it or keep it. Above them, the app moderators see every report of every community (private ones too, even when an admin kept the content) under Settings -> **Moderation**, and can remove any post or comment
 
 ## Project Progress
 
@@ -72,9 +72,10 @@ The app uses the Firebase project `sutory-cs310`:
   - `notifications/{id}`: notifications for comments, replies and upvotes.
   - `chats/{uid1--uid2}` and `chats/{id}/messages/{id}`: private messages between two users.
   - `reports/{postId or commentId}_{reporterId}`: what was reported and why, for the moderators. Only readable in the Firebase console. The post or comment itself counts its reports in `reports.{userId}`.
+  - `config/moderators`: `uids`, an array with the user ids of the app moderators. Only changed in the Firebase console: Firestore Database -> start collection `config` -> document `moderators` -> array field `uids` with the ids from Authentication -> Users (User UID).
   - In `users/{uid}`, `blockedUserIds` lists the users someone blocked (blocked users cannot message them) and `hiddenPostIds` the posts they hid.
 - **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification or a private message is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.
-- **Security rules** (`firestore.rules`): only signed-in users with a verified `@sabanciuniv.edu` (or `@alumni.sabanciuniv.edu`) email can read or write the app's data. Users can only change their own data (their profile, posts, comments and messages, and their own vote, report or membership in shared documents); community admins can manage their community and remove or keep reported posts and comments in it. Texts have the same length limits as in the app (post 5000, comment 2000, message 1000 characters, bio 160). `firestore_rules_test/` checks the rules in the Firestore emulator (`npm install && npm test` in that folder, needs Node.js and Java). Deploy them with `firebase deploy --only firestore:rules`.
+- **Security rules** (`firestore.rules`): only signed-in users with a verified `@sabanciuniv.edu` (or `@alumni.sabanciuniv.edu`) email can read or write the app's data. Users can only change their own data (their profile, posts, comments and messages, and their own vote, report or membership in shared documents); community admins can manage their community and remove or keep reported posts and comments in it; app moderators read all reports and can remove any post or comment, but cannot edit them, read private messages or change the moderator list. Texts have the same length limits as in the app (post 5000, comment 2000, message 1000 characters, bio 160). `firestore_rules_test/` checks the rules in the Firestore emulator (`npm install && npm test` in that folder, needs Node.js and Java). Deploy them with `firebase deploy --only firestore:rules`.
 
 ### Email pages
 

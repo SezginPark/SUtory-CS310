@@ -6,7 +6,9 @@ rules_version = '2';
 // their own profile, posts, comments and messages, and their own entry
 // in shared things (their vote or report on a post, their membership of
 // a community). Community admins can also manage their community and
-// remove posts and comments in it. Texts have the same length limits as
+// remove posts and comments in it. App moderators (config/moderators,
+// changed only in the Firebase console) read every report and can remove
+// any post or comment. Texts have the same length limits as
 // in the app. The Cloud Functions use the Admin SDK and are not limited
 // by these rules.
 service cloud.firestore {
@@ -71,6 +73,12 @@ service cloud.firestore {
     function isOwner() {
       return resource.data.authorId == me()
           && request.resource.data.authorId == me();
+    }
+
+    // An app moderator: listed in config/moderators.
+    function isModerator() {
+      let path = /databases/$(database)/documents/config/moderators;
+      return exists(path) && me() in get(path).data.get('uids', []);
     }
 
     // An admin of the community the post is in.
@@ -163,10 +171,12 @@ service cloud.firestore {
           || onlyMyEntryIn('pollVotes')
           || onlyMyEntryIn('reports')
           || (changed().hasOnly(['isPinned', 'reports'])
-              && isAdminOf(resource.data.communityId)));
+              && isAdminOf(resource.data.communityId))
+          || (changed().hasOnly(['reports']) && isModerator()));
       allow delete: if student() && (
           resource.data.authorId == me()
-          || isAdminOf(resource.data.communityId));
+          || isAdminOf(resource.data.communityId)
+          || isModerator());
     }
 
     // comments/{id}: only the author edits a comment; others can only
@@ -183,12 +193,13 @@ service cloud.firestore {
           || (onlyMyEntryIn('votes') && myVoteIsValid())
           || onlyMyEntryIn('reports')
           || (changed().hasOnly(['reports'])
-              && isAdminOfPost(resource.data.postId)));
+              && (isModerator() || isAdminOfPost(resource.data.postId))));
       allow delete: if student() && (
           resource.data.authorId == me()
           || get(/databases/$(database)/documents/posts/$(resource.data.postId))
               .data.authorId == me()
           || isAdminOfPost(resource.data.postId)
+          || isModerator()
           || (resource.data.get('parentId', null) is string
               && get(/databases/$(database)/documents/comments/$(resource.data.parentId))
                   .data.authorId == me()));
@@ -209,15 +220,23 @@ service cloud.firestore {
     }
 
     // reports/{postId or commentId}_{reporterId}: what users reported and
-    // why. Users can only file their own; only the moderators read them
-    // (in the Firebase console).
+    // why. Users can only file their own; only the app moderators read them
+    // and close them (Moderation page).
     match /reports/{reportId} {
       allow create, update: if student()
           && request.resource.data.reporterId == me()
           && textUpTo('details', 500)
           && reportId == request.resource.data.get(
               'commentId', request.resource.data.postId) + '_' + me();
-      allow read, delete: if false;
+      allow read, delete: if student() && isModerator();
+    }
+
+    // config/moderators: the uids of the app moderators. Only a moderator
+    // can read it (the app asks at login whether the user is one); it is
+    // changed only in the Firebase console.
+    match /config/moderators {
+      allow get: if student() && me() in resource.data.get('uids', []);
+      allow list, write: if false;
     }
   }
 }

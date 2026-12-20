@@ -7,7 +7,6 @@ import '../models/community.dart';
 import '../models/post.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
-import '../theme/app_palette.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';

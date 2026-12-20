@@ -4,6 +4,7 @@ import 'package:sutory/models/app_user.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/community.dart';
 import 'package:sutory/models/post.dart';
+import 'package:sutory/models/report_record.dart';
 import 'package:sutory/state/app_state.dart';
 import 'package:sutory/utils/validators.dart';
 
@@ -232,6 +233,93 @@ void main() {
       state.deletePost('fs_p1');
       await settle();
       expect(service.posts.containsKey('fs_p1'), isTrue);
+    });
+  });
+
+  group('app moderators', () {
+    test('normal users are not moderators', () async {
+      await service.savePost(postBy('fs_p1', other.id));
+      await reportThreeTimes('fs_p1');
+      state.connectUser(me);
+      await settle();
+
+      expect(state.isModerator, isFalse);
+      expect(state.moderationQueue, isEmpty);
+      state.moderatorRemove(
+        ReportedItem(<ReportRecord>[
+          ReportRecord.fromMap('fs_p1_uid_a', service.reports['fs_p1_uid_a']!),
+        ]),
+      );
+      await settle();
+      expect(service.posts.containsKey('fs_p1'), isTrue);
+    });
+
+    test('see the posts of private communities they did not join', () async {
+      await service.savePost(postBy('fs_p1', other.id, community: 'c_chess'));
+      state.connectUser(me);
+      await settle();
+      expect(state.canSeePost(state.postById('fs_p1')!), isFalse);
+
+      final AppState moderatorState = AppState(
+        now: now,
+        postService: service..moderators.add(me.id),
+        userService: users,
+        loadUser: (String id) async => id == other.id ? other : null,
+      );
+      addTearDown(moderatorState.dispose);
+      moderatorState.connectUser(me);
+      await settle();
+      expect(moderatorState.isModerator, isTrue);
+      expect(moderatorState.canSeePost(moderatorState.postById('fs_p1')!), isTrue);
+    });
+
+    test('see every report, also after a community admin kept it', () async {
+      service.moderators.add(me.id);
+      await service.savePost(postBy('fs_p1', other.id));
+      await reportThreeTimes('fs_p1');
+      state.connectUser(me);
+      await settle();
+
+      expect(state.moderationQueue.single.count, 3);
+      expect(state.moderationQueue.single.reasons, <String>['spam']);
+      expect(state.canSeePost(state.postById('fs_p1')!), isTrue);
+
+      // The admin of the community keeps the post.
+      await service.clearPostReports('fs_p1');
+      await settle();
+      expect(state.moderationQueue.single.postId, 'fs_p1');
+    });
+
+    test('remove a reported post in any community', () async {
+      service.moderators.add(me.id);
+      await service.savePost(postBy('fs_p1', other.id));
+      await reportThreeTimes('fs_p1');
+      state.connectUser(me);
+      await settle();
+
+      expect(state.canModerate(state.postById('fs_p1')!), isTrue);
+      state.moderatorRemove(state.moderationQueue.single);
+      await settle();
+
+      expect(service.posts.containsKey('fs_p1'), isFalse);
+      expect(service.reports, isEmpty);
+      expect(state.moderationQueue, isEmpty);
+    });
+
+    test('dismiss the reports: the post is shown again', () async {
+      service.moderators.add(me.id);
+      await service.savePost(postBy('fs_p1', other.id));
+      await reportThreeTimes('fs_p1');
+      state.connectUser(me);
+      await settle();
+
+      state.dismissReports(state.moderationQueue.single);
+      await settle();
+
+      expect(service.posts.containsKey('fs_p1'), isTrue);
+      expect(service.posts['fs_p1']!.containsKey('reports'), isFalse);
+      expect(service.reports, isEmpty);
+      expect(state.moderationQueue, isEmpty);
     });
   });
 

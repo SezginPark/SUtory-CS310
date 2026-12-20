@@ -97,7 +97,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
     final bool showEvents =
         community.isOfficial &&
-        community.canSeePosts &&
+        state.canSeePostsIn(community) &&
         _clubTab == _ClubTab.events;
 
     const Widget gap = SizedBox(height: AppSpacing.md);
@@ -108,7 +108,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         onJoinPressed: () => toggleJoinWithFeedback(context, community.id),
       ),
       gap,
-      if (!community.canSeePosts)
+      if (!state.canSeePostsIn(community))
         _LockedMessage(isRequested: community.isRequested)
       else if (!community.isJoined) ...<Widget>[
         _padded(
@@ -118,7 +118,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ),
         gap,
       ],
-      if (community.canSeePosts && community.isOfficial) ...<Widget>[
+      if (state.canSeePostsIn(community) && community.isOfficial) ...<Widget>[
         _padded(
           SegmentedControl<_ClubTab>(
             value: _clubTab,
@@ -141,7 +141,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ],
       if (showEvents)
         ..._eventItems(state, community)
-      else if (community.canSeePosts)
+      else if (state.canSeePostsIn(community))
         ..._postItems(state, community),
     ];
 

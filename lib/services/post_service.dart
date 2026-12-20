@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_notification.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
+import '../models/report_record.dart';
 
 /// Reads and writes posts, comments, votes and notifications. The app uses
 /// [FirestorePostService]; tests use a fake that keeps everything in memory.
@@ -85,6 +86,18 @@ abstract class PostService {
 
   /// A community admin keeps a reported comment.
   Future<void> clearCommentReports(String commentId);
+
+  /// Whether [userId] is an app moderator: listed in `config/moderators`,
+  /// which only the project owners change, in the Firebase console.
+  Future<bool> isModerator(String userId);
+
+  /// Every report, newest first, for the Moderation page. Only moderators
+  /// can read them.
+  Stream<List<ReportRecord>> watchReports();
+
+  /// A moderator closes these reports (after removing the content, or
+  /// because nothing is wrong).
+  Future<void> deleteReports(List<String> reportIds);
 }
 
 /// [PostService] backed by Cloud Firestore. Posts are in the `posts`
@@ -297,6 +310,45 @@ class FirestorePostService implements PostService {
     return _comments.doc(commentId).update(<String, Object?>{
       'reports': FieldValue.delete(),
     });
+  }
+
+  @override
+  Future<bool> isModerator(String userId) async {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc = await _db
+          .collection('config')
+          .doc('moderators')
+          .get();
+      final Object? ids = doc.data()?['uids'];
+      return ids is List && ids.contains(userId);
+    } on FirebaseException {
+      // Only moderators may read the list; everyone else is refused.
+      return false;
+    }
+  }
+
+  @override
+  Stream<List<ReportRecord>> watchReports() {
+    return _db
+        .collection('reports')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (QuerySnapshot<Map<String, dynamic>> snapshot) => <ReportRecord>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+                in snapshot.docs)
+              ReportRecord.fromMap(doc.id, _withDates(doc.data())),
+          ],
+        );
+  }
+
+  @override
+  Future<void> deleteReports(List<String> reportIds) async {
+    final WriteBatch batch = _db.batch();
+    for (final String id in reportIds) {
+      batch.delete(_db.collection('reports').doc(id));
+    }
+    await batch.commit();
   }
 
   /// Firestore returns dates as Timestamps; the models expect DateTime.

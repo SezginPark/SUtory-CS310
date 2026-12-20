@@ -12,6 +12,7 @@ import '../models/poll.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
+import '../models/report_record.dart';
 import '../services/community_service.dart';
 import '../services/post_service.dart';
 import '../services/push_service.dart';
@@ -130,7 +131,14 @@ class AppState extends ChangeNotifier {
   StreamSubscription<List<Post>>? _postsSubscription;
   StreamSubscription<List<Comment>>? _commentsSubscription;
   StreamSubscription<List<AppNotification>>? _notificationsSubscription;
+  StreamSubscription<List<ReportRecord>>? _reportsSubscription;
   bool _disposed = false;
+
+  /// Whether the current user is an app moderator (see [isModerator]).
+  bool _isModerator = false;
+
+  /// Every report, for the Moderation page. Only loaded for moderators.
+  List<ReportRecord> _reports = <ReportRecord>[];
 
   /// Firebase id of the signed-in user, set by [connectUser].
   String? _userId;
@@ -170,6 +178,9 @@ class AppState extends ChangeNotifier {
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
+    _reportsSubscription?.cancel();
+    _isModerator = false;
+    _reports = <ReportRecord>[];
     // The sample notifications are about the placeholder user. A real
     // account sees only its own notifications, which come from Firestore.
     _notifications = <AppNotification>[];
@@ -185,7 +196,29 @@ class AppState extends ChangeNotifier {
         .listen(_onRemoteNotifications, onError: _onRemoteError);
     final PushService? push = _pushService;
     if (push != null) unawaited(_runSave(() => push.register(profile.id)));
+    _checkModerator(service, profile.id);
     notifyListeners();
+  }
+
+  /// Finds out whether the user is an app moderator, and if so loads the
+  /// reports for the Moderation page.
+  void _checkModerator(PostService service, String userId) {
+    unawaited(() async {
+      try {
+        final bool moderator = await service.isModerator(userId);
+        if (_disposed || _userId != userId || !moderator) return;
+        _isModerator = true;
+        _reportsSubscription = service.watchReports().listen((
+          List<ReportRecord> reports,
+        ) {
+          _reports = reports;
+          notifyListeners();
+        }, onError: _onRemoteError);
+        notifyListeners();
+      } catch (error) {
+        _onRemoteError(error);
+      }
+    }());
   }
 
   /// Loads the posts the user saved, the events they are going to and the
@@ -422,6 +455,7 @@ class AppState extends ChangeNotifier {
     _postsSubscription?.cancel();
     _commentsSubscription?.cancel();
     _notificationsSubscription?.cancel();
+    _reportsSubscription?.cancel();
     super.dispose();
   }
 
@@ -529,8 +563,13 @@ class AppState extends ChangeNotifier {
     }
     final Community? community = communityById(post.communityId);
     if (community == null) return _communitiesStatus == LoadStatus.ready;
-    return community.canSeePosts;
+    return canSeePostsIn(community);
   }
+
+  /// Whether the posts of [community] are shown: a private community only
+  /// to its members, and to the app moderators.
+  bool canSeePostsIn(Community community) =>
+      community.canSeePosts || _isModerator;
 
   /// Joins the community, or leaves it if the user already joined. For a
   /// private community the user is not in, it sends a join request to the
@@ -1143,15 +1182,68 @@ class AppState extends ChangeNotifier {
   /// Whether the current user can remove [post] as an admin of its
   /// community (Remove post in the "⋯" menu, Reported content).
   bool canModerate(Post post) =>
-      !isOwnPost(post) && isAdminOf(post.communityId);
+      !isOwnPost(post) && (_isModerator || isAdminOf(post.communityId));
 
   /// Whether the current user can remove [comment] as an admin of the
   /// community of its post.
   bool canModerateComment(Comment comment) {
     final Post? post = postById(comment.postId);
     return !isOwnComment(comment) &&
-        post != null &&
-        isAdminOf(post.communityId);
+        (_isModerator || (post != null && isAdminOf(post.communityId)));
+  }
+
+  // ---------------------------------------------------------- moderators
+
+  /// Whether the user is an app moderator: they see every community,
+  /// private ones too, and every report on the Moderation page, and can
+  /// remove any post or comment, even one a community admin kept. Only
+  /// the project owners make someone a moderator, in the Firebase console
+  /// (`config/moderators`).
+  bool get isModerator => _isModerator;
+
+  /// The reported posts and comments for the Moderation page, most
+  /// reported first.
+  List<ReportedItem> get moderationQueue => ReportedItem.group(_reports);
+
+  /// A moderator removes the reported post or comment and closes its
+  /// reports.
+  void moderatorRemove(ReportedItem item) {
+    if (!_isModerator) return;
+    final String? commentId = item.commentId;
+    if (commentId != null) {
+      deleteComment(commentId);
+    } else {
+      deletePost(item.postId);
+    }
+    _closeReports(item);
+  }
+
+  /// A moderator decides nothing is wrong: the reports are closed and the
+  /// post or comment is shown to everyone again.
+  void dismissReports(ReportedItem item) {
+    if (!_isModerator) return;
+    final String? commentId = item.commentId;
+    if (commentId != null) {
+      if (commentById(commentId) != null) keepReportedComment(commentId);
+    } else if (postById(item.postId) != null) {
+      keepReportedPost(item.postId);
+    }
+    _closeReports(item);
+  }
+
+  void _closeReports(ReportedItem item) {
+    final Set<String> ids = <String>{
+      for (final ReportRecord report in item.reports) report.id,
+    };
+    _reports = <ReportRecord>[
+      for (final ReportRecord report in _reports)
+        if (!ids.contains(report.id)) report,
+    ];
+    final PostService? service = _postService;
+    if (service != null) {
+      unawaited(_runSave(() => service.deleteReports(ids.toList())));
+    }
+    notifyListeners();
   }
 
   /// Reported posts and comments in [communityId], most reported first,
@@ -1176,7 +1268,9 @@ class AppState extends ChangeNotifier {
   /// shown to everyone again.
   void keepReportedPost(String postId) {
     final Post? post = postById(postId);
-    if (post == null || !isAdminOf(post.communityId)) return;
+    if (post == null || !(_isModerator || isAdminOf(post.communityId))) {
+      return;
+    }
     _posts = <Post>[
       for (final Post p in _posts)
         if (p.id == postId)
@@ -1285,7 +1379,7 @@ class AppState extends ChangeNotifier {
     required bool hidden,
     required String communityId,
   }) {
-    if (isAdminOf(communityId)) return false;
+    if (_isModerator || isAdminOf(communityId)) return false;
     return reportedByMe || hidden;
   }
 

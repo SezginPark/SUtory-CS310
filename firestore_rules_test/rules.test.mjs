@@ -8,6 +8,7 @@ const A=student('alice'), B=student('bob'), C=student('carol'), U=env.unauthenti
 const N=env.authenticatedContext('newbie',{email:'newbie@sabanciuniv.edu',email_verified:false}).firestore();
 const G=env.authenticatedContext('gmail',{email:'someone@gmail.com',email_verified:true}).firestore();
 const D=env.authenticatedContext('dana',{email:'dana@alumni.sabanciuniv.edu',email_verified:true}).firestore();
+const M=student('mod');
 await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
   await setDoc(doc(d,'communities/c1'),{name:'C1',adminIds:['carol'],memberIds:['carol'],requestIds:[],memberCount:1});
   await setDoc(doc(d,'posts/p1'),{authorId:'alice',communityId:'c1',title:'t',content:'x',isPinned:false,isSolved:false,createdAt:new Date()});
@@ -89,6 +90,21 @@ await t('comment report wrong id', setDoc(doc(A,'reports/p2_alice_x'),{postId:'p
 await t('admin removes bob comment', deleteDoc(doc(C,'comments/k3')), true);
 await t('non-admin removes bob post', deleteDoc(doc(A,'posts/p2')), false);
 await t('admin removes bob post', deleteDoc(doc(C,'posts/p2')), true);
+// App moderators (mod is in config/moderators, not an admin of c1).
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  await setDoc(doc(d,'config/moderators'),{uids:['mod']});
+  await setDoc(doc(d,'posts/p5'),{authorId:'bob',communityId:'c1',title:'bad',content:'bad',reports:{alice:'harassment'}});
+});
+await t('user reads moderator list', getDoc(doc(A,'config/moderators')), false);
+await t('moderator reads moderator list', getDoc(doc(M,'config/moderators')), true);
+await t('moderator adds a moderator', setDoc(doc(M,'config/moderators'),{uids:['mod','alice']}), false);
+await t('user lists reports', getDocs(collection(A,'reports')), false);
+await t('moderator lists reports', getDocs(collection(M,'reports')), true);
+await t('moderator edits a post', updateDoc(doc(M,'posts/p5'),{title:'changed'}), false);
+await t('moderator clears reports', updateDoc(doc(M,'posts/p5'),{reports:deleteField()}), true);
+await t('moderator removes a post', deleteDoc(doc(M,'posts/p5')), true);
+await t('user closes a report', deleteDoc(doc(A,'reports/k3_alice')), false);
+await t('moderator closes a report', deleteDoc(doc(M,'reports/k3_alice')), true);
 await t('unknown collection', setDoc(doc(A,'other/x'),{a:1}), false);
 console.log(`passed ${ok}, failed ${bad}`);
 await env.cleanup(); process.exit(bad?1:0);
