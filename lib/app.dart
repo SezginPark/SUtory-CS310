@@ -133,8 +133,14 @@ class _SutoryAppState extends State<SutoryApp> {
                 navigatorKey: _navigatorKey,
                 title: 'SUtory',
                 debugShowCheckedModeBanner: false,
-                theme: AppTheme.light,
-                darkTheme: AppTheme.dark,
+                // Christmas mode also dresses the app in red and pine
+                // green.
+                theme: _settings.snowEnabled
+                    ? AppTheme.christmasLight
+                    : AppTheme.light,
+                darkTheme: _settings.snowEnabled
+                    ? AppTheme.christmasDark
+                    : AppTheme.dark,
                 themeMode: _settings.themeMode,
                 initialRoute: AppRoutes.login,
                 routes: AppRoutes.routes,

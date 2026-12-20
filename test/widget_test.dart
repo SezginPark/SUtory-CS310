@@ -589,7 +589,7 @@ void main() {
     expect(searchField, findsOneWidget);
   });
 
-  testWidgets('snowfall can be turned on and off in settings', (
+  testWidgets('Christmas mode can be turned on and off in settings', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester);
@@ -600,14 +600,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Snowfall), findsNothing);
 
-    await tester.tap(find.text('Snowfall'));
+    await tester.tap(find.text('Christmas mode'));
     // The snow keeps moving, so pump some frames instead of settling.
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(Snowfall), findsOneWidget);
 
     // The snow does not catch taps: the switch still works through it.
-    await tester.tap(find.text('Snowfall'));
+    await tester.tap(find.text('Christmas mode'));
     await tester.pumpAndSettle();
     expect(find.byType(Snowfall), findsNothing);
   });

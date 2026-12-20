@@ -83,9 +83,9 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.snowEnabled,
                   onChanged: settings.setSnowEnabled,
                   secondary: const Icon(Icons.ac_unit_rounded),
-                  title: const Text('Snowfall'),
+                  title: const Text('Christmas mode'),
                   subtitle: Text(
-                    'Light snow over the app this winter.',
+                    'Snow, lights and festive colours all over the app.',
                     style: context.text.meta,
                   ),
                 ),

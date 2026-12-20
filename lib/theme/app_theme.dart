@@ -17,6 +17,16 @@ class AppTheme {
   static final ThemeData light = _build(AppPalette.light, Brightness.light);
   static final ThemeData dark = _build(AppPalette.dark, Brightness.dark);
 
+  /// Used while Christmas mode is on (Settings > Christmas mode).
+  static final ThemeData christmasLight = _build(
+    AppPalette.christmasLight,
+    Brightness.light,
+  );
+  static final ThemeData christmasDark = _build(
+    AppPalette.christmasDark,
+    Brightness.dark,
+  );
+
   static ThemeData _build(AppPalette p, Brightness brightness) {
     final AppTypography text = AppTypography.fromPalette(p);
     final bool isDark = brightness == Brightness.dark;

@@ -6,6 +6,7 @@ import '../models/post.dart';
 import '../models/post_tag.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
+import '../state/settings_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -86,6 +87,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         _GreetingCard(
           username: state.currentUser.username,
           newToday: _newToday(state),
+          christmas: SettingsScope.of(context).snowEnabled,
         ),
       ),
       const SizedBox(height: AppSpacing.md),
@@ -174,10 +176,17 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
 /// Compact greeting at the top of the feed: the time of day, the user's
 /// name and how many new posts are waiting in their communities.
 class _GreetingCard extends StatelessWidget {
-  const _GreetingCard({required this.username, required this.newToday});
+  const _GreetingCard({
+    required this.username,
+    required this.newToday,
+    this.christmas = false,
+  });
 
   final String username;
   final int newToday;
+
+  /// In Christmas mode the greeting wishes a merry Christmas.
+  final bool christmas;
 
   static String _greeting(DateTime now) {
     if (now.hour >= 5 && now.hour < 12) return 'Good morning';
@@ -197,7 +206,9 @@ class _GreetingCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          '${_greeting(DateTime.now())}, $username',
+          christmas
+              ? 'Merry Christmas, $username 🎄'
+              : '${_greeting(DateTime.now())}, $username',
           style: context.text.heading,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

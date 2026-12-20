@@ -97,6 +97,36 @@ class AppPalette extends ThemeExtension<AppPalette> {
     success: Color(0xFF3FCF82),
   );
 
+  /// Christmas mode on the light theme: warm snow-white background,
+  /// Christmas red as the accent and pine green for success.
+  static final AppPalette christmasLight = light.copyWith(
+    background: const Color(0xFFFFFCF7),
+    surface: const Color(0xFFFFFFFF),
+    surfaceMuted: const Color(0xFFF6F0E6),
+    border: const Color(0xFFEDE3D3),
+    accent: const Color(0xFFC62B3B),
+    onAccent: const Color(0xFFFFFFFF),
+    accentSoft: const Color(0xFFFCE9EA),
+    upvote: const Color(0xFFD9932B),
+    success: const Color(0xFF1E7A46),
+  );
+
+  /// Christmas mode on the dark theme: a deep pine-green night with red
+  /// accents and golden upvotes, like lights on a tree.
+  static final AppPalette christmasDark = dark.copyWith(
+    background: const Color(0xFF09130F),
+    surface: const Color(0xFF0F1D17),
+    surfaceMuted: const Color(0xFF17291F),
+    border: const Color(0xFF213629),
+    textSecondary: const Color(0xFFA3B3A9),
+    textTertiary: const Color(0xFF6A7E72),
+    accent: const Color(0xFFFF5A64),
+    onAccent: const Color(0xFF1A0507),
+    accentSoft: const Color(0xFF3A1519),
+    upvote: const Color(0xFFF4C152),
+    success: const Color(0xFF4FD28A),
+  );
+
   @override
   AppPalette copyWith({
     Color? background,

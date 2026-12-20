@@ -7,11 +7,13 @@ import '../models/community.dart';
 import '../services/chat_service.dart';
 import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
+import '../state/settings_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/christmas_decorations.dart';
 import '../widgets/create_sheet.dart';
 import '../widgets/dialogs/join_with_link_dialog.dart';
 import 'communities_screen.dart';
@@ -107,6 +109,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final AppState state = AppStateScope.of(context);
     final int index = state.tabIndex;
+    final bool christmas = SettingsScope.of(context).snowEnabled;
 
     return PopScope(
       // While searching, the back button only closes the search.
@@ -130,7 +133,16 @@ class _MainShellState extends State<MainShell> {
             child: Row(
               children: <Widget>[
                 if (!_isSearching) ...<Widget>[
-                  const AppLogo(size: 32),
+                  if (christmas)
+                    const Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        AppLogo(size: 32),
+                        Positioned(top: -11, right: -9, child: SantaHat()),
+                      ],
+                    )
+                  else
+                    const AppLogo(size: 32),
                   const SizedBox(width: AppSpacing.md),
                 ],
                 Expanded(
@@ -163,6 +175,13 @@ class _MainShellState extends State<MainShell> {
                 onPressed: () => AppRoutes.openSettings(context),
               ),
           ],
+          // Christmas mode hangs a string of lights under the app bar.
+          bottom: christmas
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(ChristmasLights.height),
+                  child: ChristmasLights(),
+                )
+              : null,
         ),
         // IndexedStack keeps every tab alive, so scroll positions are not
         // lost when switching tabs or opening the search.
