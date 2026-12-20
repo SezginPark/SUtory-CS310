@@ -46,6 +46,11 @@ class AuthController extends ChangeNotifier {
   final UserService _userService;
   late final StreamSubscription<AuthAccount?> _subscription;
 
+  /// Listens to the ban list while a user is signed in, so a ban (or the
+  /// end of one) takes effect right away, not only at the next login.
+  StreamSubscription<Set<String>>? _banSubscription;
+  String? _banWatchUid;
+
   AuthStatus _status = AuthStatus.loading;
   AuthAccount? _account;
   AppUser? _profile;
@@ -125,6 +130,7 @@ class AuthController extends ChangeNotifier {
   Future<void> retry() => _onAccountChanged(_account);
 
   Future<void> signOut() async {
+    _stopBanWatch();
     await _authService.signOut();
     _account = null;
     _profile = null;
@@ -134,10 +140,12 @@ class AuthController extends ChangeNotifier {
   Future<void> _onAccountChanged(AuthAccount? account) async {
     _account = account;
     if (account == null) {
+      _stopBanWatch();
       _profile = null;
       _setStatus(AuthStatus.signedOut);
       return;
     }
+    if (_banWatchUid != null && _banWatchUid != account.uid) _stopBanWatch();
     // The admin account's address has no mailbox, so it is never verified.
     if (!account.emailVerified && !AppAdmin.isAdminEmail(account.email)) {
       _setStatus(AuthStatus.needsVerification);
@@ -153,6 +161,7 @@ class AuthController extends ChangeNotifier {
         if (_account?.uid != account.uid) return;
         _profile = null;
         _setStatus(AuthStatus.banned);
+        _watchOwnBan(account);
         return;
       }
       AppUser? profile = await _userService.getUser(account.uid);
@@ -166,6 +175,7 @@ class AuthController extends ChangeNotifier {
       _profile = profile;
       _errorMessage = null;
       _setStatus(AuthStatus.signedIn);
+      _watchOwnBan(account);
     } catch (_) {
       if (_account?.uid != account.uid) return;
       _errorMessage =
@@ -190,6 +200,38 @@ class AuthController extends ChangeNotifier {
     return cleaned.isEmpty ? 'user' : cleaned;
   }
 
+  /// Starts listening to the ban list for [account]. When a moderator bans
+  /// the signed-in user, the status becomes [AuthStatus.banned] at once
+  /// (the app then shows the ban screen); when the ban is lifted, the
+  /// profile is loaded again and the app opens. The admin account cannot be
+  /// banned.
+  void _watchOwnBan(AuthAccount account) {
+    if (AppAdmin.isAdminEmail(account.email)) return;
+    if (_banWatchUid == account.uid && _banSubscription != null) return;
+    _stopBanWatch();
+    _banWatchUid = account.uid;
+    _banSubscription = _userService.watchBannedUserIds().listen(
+      (Set<String> bannedIds) {
+        if (_account?.uid != account.uid) return;
+        final bool banned = bannedIds.contains(account.uid);
+        if (banned && _status == AuthStatus.signedIn) {
+          _profile = null;
+          _setStatus(AuthStatus.banned);
+        } else if (!banned && _status == AuthStatus.banned) {
+          unawaited(_onAccountChanged(account));
+        }
+      },
+      // Without the list the check at login still applies.
+      onError: (Object error) {},
+    );
+  }
+
+  void _stopBanWatch() {
+    _banSubscription?.cancel();
+    _banSubscription = null;
+    _banWatchUid = null;
+  }
+
   void _setStatus(AuthStatus status) {
     _status = status;
     notifyListeners();
@@ -198,6 +240,7 @@ class AuthController extends ChangeNotifier {
   @override
   void dispose() {
     _subscription.cancel();
+    _stopBanWatch();
     super.dispose();
   }
 }
