@@ -59,8 +59,10 @@ abstract class PostService {
   /// Marks these notifications as read.
   Future<void> markNotificationsRead(List<String> notificationIds);
 
-  /// Saves a report about a post in `reports`, for the moderators. Only
-  /// the moderators can read reports (see firestore.rules).
+  /// Reports a post: the report with its details is saved in `reports`
+  /// for the moderators (only they can read it, see firestore.rules), and
+  /// `reports.{reporterId}` on the post counts it, so a post reported by
+  /// enough users is hidden.
   Future<void> reportPost({
     required String postId,
     required String authorId,
@@ -68,6 +70,21 @@ abstract class PostService {
     required String reason,
     String details = '',
   });
+
+  /// Reports a comment, like [reportPost].
+  Future<void> reportComment({
+    required String commentId,
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+  });
+
+  /// A community admin keeps a reported post: its reports are cleared.
+  Future<void> clearPostReports(String postId);
+
+  /// A community admin keeps a reported comment.
+  Future<void> clearCommentReports(String commentId);
 }
 
 /// [PostService] backed by Cloud Firestore. Posts are in the `posts`
@@ -223,16 +240,63 @@ class FirestorePostService implements PostService {
     String details = '',
   }) {
     // One report per user and post: reporting again replaces it.
-    return _db.collection('reports').doc('${postId}_$reporterId').set(
-      <String, Object?>{
-        'postId': postId,
-        'authorId': authorId,
-        'reporterId': reporterId,
-        'reason': reason,
-        'details': details,
-        'createdAt': FieldValue.serverTimestamp(),
-      },
-    );
+    final WriteBatch batch = _db.batch();
+    final DocumentReference<Map<String, dynamic>> report = _db
+        .collection('reports')
+        .doc('${postId}_$reporterId');
+    batch.set(report, <String, Object?>{
+      'postId': postId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+      'details': details,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(_posts.doc(postId), <String, Object?>{
+      'reports.$reporterId': reason,
+    });
+    return batch.commit();
+  }
+
+  @override
+  Future<void> reportComment({
+    required String commentId,
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+  }) {
+    final WriteBatch batch = _db.batch();
+    final DocumentReference<Map<String, dynamic>> report = _db
+        .collection('reports')
+        .doc('${commentId}_$reporterId');
+    batch.set(report, <String, Object?>{
+      'postId': postId,
+      'commentId': commentId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+      'details': '',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(_comments.doc(commentId), <String, Object?>{
+      'reports.$reporterId': reason,
+    });
+    return batch.commit();
+  }
+
+  @override
+  Future<void> clearPostReports(String postId) {
+    return _posts.doc(postId).update(<String, Object?>{
+      'reports': FieldValue.delete(),
+    });
+  }
+
+  @override
+  Future<void> clearCommentReports(String commentId) {
+    return _comments.doc(commentId).update(<String, Object?>{
+      'reports': FieldValue.delete(),
+    });
   }
 
   /// Firestore returns dates as Timestamps; the models expect DateTime.

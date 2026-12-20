@@ -513,6 +513,14 @@ class AppState extends ChangeNotifier {
   /// whose community no longer exists stays visible.
   bool canSeePost(Post post) {
     if (isBlocked(post.authorId)) return false;
+    if (!isOwnPost(post) &&
+        _hiddenByReports(
+          reportedByMe: post.reportedByMe,
+          hidden: post.isHiddenByReports,
+          communityId: post.communityId,
+        )) {
+      return false;
+    }
     final Community? community = communityById(post.communityId);
     if (community == null) return _communitiesStatus == LoadStatus.ready;
     return community.canSeePosts;
@@ -1097,6 +1105,102 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reports another user's comment, like [reportPost]. The comment is
+  /// hidden for the user who reported it.
+  void reportComment(String commentId, {required String reason}) {
+    final Comment? comment = commentById(commentId);
+    if (comment == null || isOwnComment(comment) || comment.reportedByMe) {
+      return;
+    }
+    _comments = <Comment>[
+      for (final Comment c in _comments)
+        if (c.id == commentId)
+          c.copyWith(reportCount: c.reportCount + 1, reportedByMe: true)
+        else
+          c,
+    ];
+    if (_remoteCommentIds.contains(commentId)) {
+      final String reporterId = currentUserId;
+      _save(
+        (PostService service) => service.reportComment(
+          commentId: commentId,
+          postId: comment.postId,
+          authorId: comment.authorId,
+          reporterId: reporterId,
+          reason: reason,
+        ),
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Whether the current user can remove [post] as an admin of its
+  /// community (Remove post in the "⋯" menu, Reported content).
+  bool canModerate(Post post) =>
+      !isOwnPost(post) && isAdminOf(post.communityId);
+
+  /// Whether the current user can remove [comment] as an admin of the
+  /// community of its post.
+  bool canModerateComment(Comment comment) {
+    final Post? post = postById(comment.postId);
+    return !isOwnComment(comment) &&
+        post != null &&
+        isAdminOf(post.communityId);
+  }
+
+  /// Reported posts and comments in [communityId], most reported first,
+  /// for the admins' Reported content screen.
+  ({List<Post> posts, List<Comment> comments}) reportedContentIn(
+    String communityId,
+  ) {
+    final List<Post> posts = <Post>[
+      for (final Post post in _posts)
+        if (post.communityId == communityId && post.reportCount > 0) post,
+    ]..sort((Post a, Post b) => b.reportCount.compareTo(a.reportCount));
+    final List<Comment> comments = <Comment>[
+      for (final Comment comment in _comments)
+        if (comment.reportCount > 0 &&
+            postById(comment.postId)?.communityId == communityId)
+          comment,
+    ]..sort((Comment a, Comment b) => b.reportCount.compareTo(a.reportCount));
+    return (posts: posts, comments: comments);
+  }
+
+  /// An admin keeps a reported post: its reports are cleared and it is
+  /// shown to everyone again.
+  void keepReportedPost(String postId) {
+    final Post? post = postById(postId);
+    if (post == null || !isAdminOf(post.communityId)) return;
+    _posts = <Post>[
+      for (final Post p in _posts)
+        if (p.id == postId)
+          p.copyWith(reportCount: 0, reportedByMe: false)
+        else
+          p,
+    ];
+    if (_remotePostIds.contains(postId)) {
+      _save((PostService service) => service.clearPostReports(postId));
+    }
+    notifyListeners();
+  }
+
+  /// An admin keeps a reported comment.
+  void keepReportedComment(String commentId) {
+    final Comment? comment = commentById(commentId);
+    if (comment == null || !canModerateComment(comment)) return;
+    _comments = <Comment>[
+      for (final Comment c in _comments)
+        if (c.id == commentId)
+          c.copyWith(reportCount: 0, reportedByMe: false)
+        else
+          c,
+    ];
+    if (_remoteCommentIds.contains(commentId)) {
+      _save((PostService service) => service.clearCommentReports(commentId));
+    }
+    notifyListeners();
+  }
+
   /// Whether the current user blocked [userId].
   bool isBlocked(String userId) => _blockedUserIds.contains(userId);
 
@@ -1138,17 +1242,37 @@ class AppState extends ChangeNotifier {
     return karma;
   }
 
-  /// Posts the user has reported in this session. They are saved for the
-  /// moderators; the user still sees the post until it is removed.
+  /// Posts the user has reported in this session.
   Set<String> get reportedPostIds => Set<String>.unmodifiable(_reportedPostIds);
   final Set<String> _reportedPostIds = <String>{};
 
+  /// Whether reported content is hidden for the current user: right away
+  /// for a user who reported it, and for everyone once
+  /// [Post.hideAfterReports] users reported it. The admins of the
+  /// community still see it, to decide in Reported content.
+  bool _hiddenByReports({
+    required bool reportedByMe,
+    required bool hidden,
+    required String communityId,
+  }) {
+    if (isAdminOf(communityId)) return false;
+    return reportedByMe || hidden;
+  }
+
   /// Reports another user's post with a [reason] (a `ReportReason` name).
-  /// Reports are saved in Firestore for the moderators.
+  /// The report is saved in Firestore for the moderators and the post is
+  /// hidden for the user who reported it.
   void reportPost(String postId, {required String reason, String details = ''}) {
     final Post? post = postById(postId);
-    if (post == null || isOwnPost(post)) return;
+    if (post == null || isOwnPost(post) || post.reportedByMe) return;
     _reportedPostIds.add(postId);
+    _posts = <Post>[
+      for (final Post p in _posts)
+        if (p.id == postId)
+          p.copyWith(reportCount: p.reportCount + 1, reportedByMe: true)
+        else
+          p,
+    ];
     if (_remotePostIds.contains(postId)) {
       final String reporterId = currentUserId;
       _save(
@@ -1191,8 +1315,13 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Removes the post and all of its comments.
+  /// Removes the post and all of its comments. Only its author or an
+  /// admin of its community can.
   void deletePost(String postId) {
+    final Post? target = postById(postId);
+    if (target == null || !(isOwnPost(target) || canModerate(target))) {
+      return;
+    }
     if (_remotePostIds.contains(postId)) {
       _save((PostService service) => service.deletePost(postId));
     }
@@ -1245,7 +1374,7 @@ class AppState extends ChangeNotifier {
   List<Comment> commentsForPost(String postId) {
     final List<Comment> all = <Comment>[
       for (final Comment comment in _comments)
-        if (comment.postId == postId && !isBlocked(comment.authorId)) comment,
+        if (comment.postId == postId && _showComment(comment)) comment,
     ]..sort((Comment a, Comment b) => a.createdAt.compareTo(b.createdAt));
 
     final List<Comment> ordered = <Comment>[];
@@ -1268,7 +1397,7 @@ class AppState extends ChangeNotifier {
 
   int commentCount(String postId) {
     return _comments
-        .where((Comment c) => c.postId == postId && !isBlocked(c.authorId))
+        .where((Comment c) => c.postId == postId && _showComment(c))
         .length;
   }
 
@@ -1284,9 +1413,22 @@ class AppState extends ChangeNotifier {
     ]..sort((Comment a, Comment b) => b.createdAt.compareTo(a.createdAt));
   }
 
-  bool _canSeeComment(Comment comment) {
+  /// Whether a comment is shown under its post: not by a blocked user,
+  /// and not hidden by reports (see [canSeePost]).
+  bool _showComment(Comment comment) {
     if (isOwnComment(comment)) return true;
     if (isBlocked(comment.authorId)) return false;
+    final Post? post = postById(comment.postId);
+    return !_hiddenByReports(
+      reportedByMe: comment.reportedByMe,
+      hidden: comment.isHiddenByReports,
+      communityId: post?.communityId ?? '',
+    );
+  }
+
+  bool _canSeeComment(Comment comment) {
+    if (isOwnComment(comment)) return true;
+    if (!_showComment(comment)) return false;
     final Post? post = postById(comment.postId);
     return post == null || canSeePost(post);
   }
@@ -1345,7 +1487,10 @@ class AppState extends ChangeNotifier {
     final Comment? target = _comments
         .where((Comment c) => c.id == commentId)
         .firstOrNull;
-    if (target == null || !isOwnComment(target)) return;
+    if (target == null ||
+        !(isOwnComment(target) || canModerateComment(target))) {
+      return;
+    }
     final List<String> removedRemote = <String>[
       for (final Comment comment in _comments)
         if ((comment.id == commentId || comment.parentId == commentId) &&

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_routes.dart';
 import '../models/club_event.dart';
+import '../models/comment.dart';
 import '../models/community.dart';
 import '../models/post.dart';
 import '../models/post_tag.dart';
@@ -396,6 +397,7 @@ class _CommunityHeader extends StatelessWidget {
                   ),
                   _InviteButton(community: community),
                   if (isAdmin) _MembersButton(community: community),
+                  if (isAdmin) _ReportsButton(community: community),
                   if (isAdmin) const _AdminLabel(),
                 ],
               ),
@@ -515,6 +517,37 @@ class _MembersButton extends StatelessWidget {
         child: const Icon(Icons.manage_accounts_outlined, size: 18),
       ),
       label: const Text('Members'),
+    );
+  }
+}
+
+/// Opens Reported content, for the admins. Shows how many reported posts
+/// and comments are waiting.
+class _ReportsButton extends StatelessWidget {
+  const _ReportsButton({required this.community});
+
+  final Community community;
+
+  @override
+  Widget build(BuildContext context) {
+    final ({List<Post> posts, List<Comment> comments}) reported =
+        AppStateScope.of(context).reportedContentIn(community.id);
+    final int count = reported.posts.length + reported.comments.length;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        textStyle: context.text.pill,
+      ),
+      onPressed: () => AppRoutes.openReportedContent(context, community.id),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        backgroundColor: context.palette.error,
+        textColor: Colors.white,
+        child: const Icon(Icons.flag_outlined, size: 18),
+      ),
+      label: const Text('Reports'),
     );
   }
 }

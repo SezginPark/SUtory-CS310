@@ -91,7 +91,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     if (text.isEmpty) return;
 
     // Keep the text in the box so the user can fix it.
-    final String? error = Validators.cleanText(text);
+    final String? error = Validators.comment(text);
     if (error != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -299,6 +299,8 @@ class _CommentComposer extends StatelessWidget {
                   focusNode: focusNode,
                   minLines: 1,
                   maxLines: 3,
+                  maxLength: Validators.maxComment,
+                  buildCounter: _hideCounter,
                   textInputAction: TextInputAction.newline,
                   style: context.text.body,
                   decoration: InputDecoration(
@@ -350,3 +352,11 @@ class _CommentComposer extends StatelessWidget {
     );
   }
 }
+
+/// No "0/2000" under the comment box; the limit is only reached by pasting.
+Widget? _hideCounter(
+  BuildContext context, {
+  required int currentLength,
+  required bool isFocused,
+  required int? maxLength,
+}) => null;

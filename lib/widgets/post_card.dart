@@ -109,6 +109,9 @@ class PostCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (showPinned && post.isPinned) const _PinnedLabel(),
+              // Only the author and the admins still see a post hidden by
+              // reports; they are told why the others do not.
+              if (post.isHiddenByReports) _ReportedLabel(count: post.reportCount),
               Row(
                 children: <Widget>[
                   if (namesCommunity)
@@ -345,13 +348,22 @@ class PostCard extends StatelessWidget {
           destructive: true,
           onSelected: () => _delete(context),
         )
-      else
-        _MenuAction(
-          label: 'Report',
-          icon: Icons.flag_outlined,
-          destructive: true,
-          onSelected: () => showReportDialog(context, post.id),
-        ),
+      else ...<_MenuAction>[
+        if (state.canModerate(post))
+          _MenuAction(
+            label: 'Remove post',
+            icon: Icons.remove_circle_outline_rounded,
+            destructive: true,
+            onSelected: () => _delete(context),
+          ),
+        if (!post.reportedByMe)
+          _MenuAction(
+            label: 'Report',
+            icon: Icons.flag_outlined,
+            destructive: true,
+            onSelected: () => showReportDialog(context, post.id),
+          ),
+      ],
     ];
   }
 }
@@ -431,6 +443,37 @@ class _PinnedLabel extends StatelessWidget {
             style: context.text.meta.copyWith(
               color: color,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown on a post hidden after [Post.hideAfterReports] reports.
+class _ReportedLabel extends StatelessWidget {
+  const _ReportedLabel({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = context.palette.error;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.flag_rounded, size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              'Hidden after $count reports, waiting for an admin',
+              overflow: TextOverflow.ellipsis,
+              style: context.text.meta.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

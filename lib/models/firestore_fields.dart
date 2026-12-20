@@ -55,3 +55,13 @@ Map<String, int> readVotes(Object? value) {
   });
   return (others: others, mine: mine);
 }
+
+/// The ids of the users who reported a post or comment: the keys of its
+/// `reports` map (`reports.{userId}` = the reason).
+Set<String> readReporters(Object? value) {
+  if (value is! Map) return const <String>{};
+  return <String>{
+    for (final Object? key in value.keys)
+      if (key is String) key,
+  };
+}

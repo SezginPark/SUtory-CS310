@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
 import 'dialogs/delete_comment_dialog.dart';
+import 'dialogs/report_post_dialog.dart';
 import 'meta_line.dart';
 import 'user_avatar.dart';
 import 'vote_control.dart';
@@ -104,10 +105,16 @@ class CommentTile extends StatelessWidget {
                     ),
                     if (isOwn && onEdit != null)
                       _CommentAction(label: 'Edit', onPressed: onEdit!),
-                    if (isOwn)
+                    if (isOwn || state.canModerateComment(comment))
                       _CommentAction(
-                        label: 'Delete',
+                        label: isOwn ? 'Delete' : 'Remove',
                         onPressed: () => _delete(context),
+                      ),
+                    if (!isOwn && !comment.reportedByMe)
+                      _CommentAction(
+                        label: 'Report',
+                        onPressed: () =>
+                            showReportCommentDialog(context, comment.id),
                       ),
                   ],
                 ),

@@ -25,7 +25,10 @@ typedef PostReport = ({ReportReason reason, String details});
 ///
 /// Pops with the chosen [PostReport], or with null when cancelled.
 class ReportPostDialog extends StatefulWidget {
-  const ReportPostDialog({super.key});
+  const ReportPostDialog({super.key, this.what = 'post'});
+
+  /// What is reported, for the title: "post" or "comment".
+  final String what;
 
   @override
   State<ReportPostDialog> createState() => _ReportPostDialogState();
@@ -60,7 +63,7 @@ class _ReportPostDialogState extends State<ReportPostDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: const Text('Report post'),
+      title: Text('Report ${widget.what}'),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -174,6 +177,34 @@ Future<void> showReportDialog(BuildContext context, String postId) async {
         content: Text(
           'Report submitted (${reason.label}). Thank you! '
           'The moderators will look at it.',
+        ),
+      ),
+    );
+}
+
+/// Opens the report dialog for a comment. The report is saved for the
+/// moderators and the comment is hidden for the user who reported it.
+Future<void> showReportCommentDialog(
+  BuildContext context,
+  String commentId,
+) async {
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final AppState state = AppStateScope.read(context);
+
+  final PostReport? report = await showDialog<PostReport>(
+    context: context,
+    builder: (BuildContext dialogContext) =>
+        const ReportPostDialog(what: 'comment'),
+  );
+  if (report == null) return;
+  state.reportComment(commentId, reason: report.reason.name);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          'Report submitted (${report.reason.label}). Thank you! '
+          'The comment is hidden for you.',
         ),
       ),
     );

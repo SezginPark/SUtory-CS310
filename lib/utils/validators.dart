@@ -77,14 +77,14 @@ class Validators {
     if (text.isEmpty) return 'Title is required';
     if (text.length < 3) return 'Title must be at least 3 characters';
     if (text.length > 60) return 'Title must be at most 60 characters';
-    return null;
+    return cleanText(text);
   }
 
   static String? eventPlace(String? value) {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Place is required';
     if (text.length > 40) return 'Place must be at most 40 characters';
-    return null;
+    return cleanText(text);
   }
 
   /// Date and time of a new event. [startsAt] is null until both are
@@ -122,10 +122,28 @@ class Validators {
     return cleanText(text);
   }
 
+  /// Longest post text. firestore.rules has the same limit.
+  static const int maxPostContent = 5000;
+
+  /// Longest comment. firestore.rules has the same limit.
+  static const int maxComment = 2000;
+
   static String? postContent(String? value) {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Content is required';
     if (text.length < 10) return 'Content must be at least 10 characters';
+    if (text.length > maxPostContent) {
+      return 'Content must be at most $maxPostContent characters';
+    }
+    return cleanText(text);
+  }
+
+  /// A comment or reply: not too long and without inappropriate words.
+  static String? comment(String? value) {
+    final String text = value?.trim() ?? '';
+    if (text.length > maxComment) {
+      return 'A comment can be at most $maxComment characters';
+    }
     return cleanText(text);
   }
 

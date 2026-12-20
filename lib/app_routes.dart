@@ -14,6 +14,7 @@ import 'screens/notification_settings_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_form_screen.dart';
+import 'screens/reported_content_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/user_profile_screen.dart';
@@ -89,6 +90,19 @@ class AppRoutes {
   }
 
   /// "Members" on a community page -> join requests and roles (admins).
+  /// Community page -> Reports (admins only).
+  static Future<void> openReportedContent(
+    BuildContext context,
+    String communityId,
+  ) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            ReportedContentScreen(communityId: communityId),
+      ),
+    );
+  }
+
   static Future<void> openMembers(BuildContext context, String communityId) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(

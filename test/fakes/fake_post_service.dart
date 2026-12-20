@@ -43,6 +43,46 @@ class FakePostService implements PostService {
       'reason': reason,
       'details': details,
     };
+    _setReport(posts[postId], reporterId, reason);
+  }
+
+  @override
+  Future<void> reportComment({
+    required String commentId,
+    required String postId,
+    required String authorId,
+    required String reporterId,
+    required String reason,
+  }) async {
+    reports['${commentId}_$reporterId'] = <String, dynamic>{
+      'postId': postId,
+      'commentId': commentId,
+      'authorId': authorId,
+      'reporterId': reporterId,
+      'reason': reason,
+    };
+    _setReport(comments[commentId], reporterId, reason);
+  }
+
+  @override
+  Future<void> clearPostReports(String postId) async {
+    posts[postId]?.remove('reports');
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> clearCommentReports(String commentId) async {
+    comments[commentId]?.remove('reports');
+    _changes.add(null);
+  }
+
+  void _setReport(Map<String, dynamic>? doc, String userId, String reason) {
+    if (doc == null) return;
+    doc['reports'] = <String, dynamic>{
+      ...?(doc['reports'] as Map<String, dynamic>?),
+      userId: reason,
+    };
+    _changes.add(null);
   }
 
   @override

@@ -5,18 +5,27 @@ import '../../state/app_state.dart';
 import '../../state/app_state_scope.dart';
 import '../app_buttons.dart';
 
-/// Asks the user to confirm deleting one of their own posts.
+/// Asks the user to confirm deleting one of their own posts, or removing
+/// a post as a community admin ([asAdmin]).
 class DeletePostDialog extends StatelessWidget {
-  const DeletePostDialog({super.key});
+  const DeletePostDialog({super.key, this.asAdmin = false});
+
+  final bool asAdmin;
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: const Text('Delete post?', textAlign: TextAlign.center),
-      content: const Text(
-        'This post and its comments will be removed. '
-        "This can't be undone.",
+      title: Text(
+        asAdmin ? 'Remove post?' : 'Delete post?',
+        textAlign: TextAlign.center,
+      ),
+      content: Text(
+        asAdmin
+            ? 'As an admin of this community you can remove posts that '
+                  "break the rules. This can't be undone."
+            : 'This post and its comments will be removed. '
+                  "This can't be undone.",
       ),
       actionsAlignment: MainAxisAlignment.center,
       actions: <Widget>[
@@ -25,7 +34,7 @@ class DeletePostDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(false),
         ),
         PillFilledButton(
-          label: 'Delete',
+          label: asAdmin ? 'Remove' : 'Delete',
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],
@@ -43,7 +52,8 @@ Future<bool> confirmAndDeletePost(BuildContext context, Post post) async {
 
   final bool confirmed = await showDialog<bool>(
         context: context,
-        builder: (BuildContext dialogContext) => const DeletePostDialog(),
+        builder: (BuildContext dialogContext) =>
+            DeletePostDialog(asAdmin: !state.isOwnPost(post)),
       ) ??
       false;
   if (!confirmed) return false;
@@ -51,6 +61,10 @@ Future<bool> confirmAndDeletePost(BuildContext context, Post post) async {
   state.deletePost(post.id);
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('Post deleted')));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(state.isOwnPost(post) ? 'Post deleted' : 'Post removed'),
+      ),
+    );
   return true;
 }
