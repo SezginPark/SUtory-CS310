@@ -50,7 +50,7 @@ flutter run
 
 Start an Android emulator first, then run `flutter run`.
 
-Sign up with an email ending in `@sabanciuniv.edu` (or `@alumni.sabanciuniv.edu`) and open the verification link sent to that address (check the spam folder). Then tap "I've verified my email" in the app.
+Sign up with an email ending in `@sabanciuniv.edu` (or `@alumni.sabanciuniv.edu`) and open the verification link sent to that address (check the spam folder). The app notices the verification by itself and logs you in; "I've verified my email" checks right away.
 
 To run the tests:
 
@@ -70,7 +70,19 @@ The app uses the Firebase project `sutory-cs310`:
   - `communities/{id}`: name, description, member count, official and private flags, and the ids of the admins, the members and the users waiting to join. If the database is empty, the app adds the starting communities the first time someone logs in, and that user becomes the admin of the sample clubs. A community a student creates also stores `createdBy`; its creator is the first member and admin.
   - `posts/{id}` and `comments/{id}`: posts and comments, with every user's vote saved under their user id. A photo added to a post is made smaller on the phone and saved inside the post, so no paid Firebase Storage is needed.
   - `notifications/{id}`: notifications for comments, replies and upvotes.
-- **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.
+  - `chats/{uid1--uid2}` and `chats/{id}/messages/{id}`: private messages between two users.
+  - `reports/{postId_reporterId}`: reported posts, for the moderators. Only readable in the Firebase console.
+  - In `users/{uid}`, `blockedUserIds` lists the users someone blocked; blocked users cannot message them.
+- **Cloud Functions** (`functions/`): sends a push notification to the phone when a notification or a private message is saved. Deploying it needs the Blaze plan: `firebase deploy --only functions`.
+- **Security rules** (`firestore.rules`): users can only change their own data (their profile, posts, comments and messages, and their own vote or membership in shared documents); community admins can manage their community. `firestore_rules_test/` checks the rules in the Firestore emulator (`npm install && npm test` in that folder, needs Node.js and Java). Deploy them with `firebase deploy --only firestore:rules`.
+
+### Email pages
+
+The links in the verification and password reset emails open SUtory's own page (`hosting/index.html`) instead of Firebase's default one: a ✓ with an "Open SUtory" button, and a form to choose a new password. To turn it on (once, by the owner of the Firebase project):
+
+1. `firebase deploy --only hosting`. The page is then at `https://sutory-cs310.web.app`.
+2. In the Firebase console: **Authentication > Templates**, open any template, click the pencil, then **Customize action URL** and enter `https://sutory-cs310.web.app/auth`. This applies to all the email templates.
+3. Optional, in the same place: set the **public-facing name** to `SUtory` and the sender name, so the emails come from "SUtory" instead of the project id.
 
 The configuration files needed to run the app are committed on purpose, so the app runs without extra setup: `lib/firebase_options.dart`, `android/app/google-services.json` and `firebase.json`. They only identify the Firebase project and are not secret. Access to the data is protected by the security rules in `firestore.rules`. No private keys or service account files are in this repository.
 

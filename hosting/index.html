@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>SUtory</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Same colours as the app's dark theme. */
+    :root {
+      --bg: #0D0C11;
+      --surface: #17161D;
+      --border: #26242F;
+      --text: #F4F3F8;
+      --muted: #A9A6B8;
+      --accent: #7B68EE;
+      --accent-strong: #5B47E0;
+      --success: #3FD07F;
+      --error: #FF5A64;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 0%, #1c1830 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 36px 28px 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 28px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.2px;
+    }
+    .logo span {
+      display: inline-grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--accent-strong);
+      font-size: 14px;
+    }
+    .badge {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    .badge svg { width: 44px; height: 44px; }
+    .badge.ok { background: rgba(63, 208, 127, 0.14); color: var(--success); }
+    .badge.bad { background: rgba(255, 90, 100, 0.14); color: var(--error); }
+    .badge.wait { background: rgba(123, 104, 238, 0.14); color: var(--accent); }
+    .badge.ok svg path {
+      stroke-dasharray: 40;
+      stroke-dashoffset: 40;
+      animation: draw 0.6s 0.15s ease-out forwards;
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { margin: 0 0 10px; font-size: 24px; font-weight: 600; }
+    p { margin: 0 0 22px; color: var(--muted); line-height: 1.55; font-size: 15px; }
+    .button {
+      display: block;
+      width: 100%;
+      padding: 14px 18px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent-strong);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .button:hover { background: var(--accent); }
+    .button[disabled] { opacity: 0.6; cursor: default; }
+    .hint { margin: 14px 0 0; font-size: 13px; }
+    form { text-align: left; }
+    label { display: block; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+    input {
+      width: 100%;
+      margin: 0 0 14px;
+      padding: 13px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .error { min-height: 20px; margin: -4px 0 12px; color: var(--error); font-size: 13px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <!--
+    SUtory's page for the links in Firebase Authentication emails: verify
+    email, reset password and undo an email change. Firebase adds ?mode=...
+    &oobCode=... to the link. See README > "Email pages" for the setup.
+  -->
+  <main class="card">
+    <div class="logo"><span>SU</span>SUtory</div>
+    <div id="badge" class="badge wait"></div>
+    <h1 id="title">One moment...</h1>
+    <p id="text">Checking your link.</p>
+
+    <form id="reset" hidden>
+      <label for="password">New password</label>
+      <input id="password" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="password2">Repeat the new password</label>
+      <input id="password2" type="password" autocomplete="new-password" minlength="6" required>
+      <div id="formError" class="error" role="alert"></div>
+      <button id="save" class="button" type="submit">Save new password</button>
+    </form>
+
+    <a id="open" class="button" hidden>Open SUtory</a>
+    <p id="openHint" class="hint" hidden>If the app does not open, just go back to SUtory on your phone.</p>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import {
+      getAuth,
+      applyActionCode,
+      checkActionCode,
+      verifyPasswordResetCode,
+      confirmPasswordReset,
+    } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+    // The same public project settings as lib/firebase_options.dart. They
+    // only identify the project; the data is protected by firestore.rules.
+    const auth = getAuth(initializeApp({
+      apiKey: 'AIzaSyCfdtp9_osE15LaIgwSKRxuoUujWDiZoRQ',
+      authDomain: 'sutory-cs310.firebaseapp.com',
+      projectId: 'sutory-cs310',
+    }));
+
+    const $ = (id) => document.getElementById(id);
+    const icons = {
+      ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9.5"/></svg>',
+      wait: '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
+      key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/></svg>',
+    };
+
+    function show(kind, title, text, { openApp = false } = {}) {
+      const badge = $('badge');
+      badge.className = 'badge ' + (kind === 'key' ? 'wait' : kind);
+      badge.innerHTML = icons[kind];
+      $('title').textContent = title;
+      $('text').textContent = text;
+      $('open').hidden = !openApp;
+      $('openHint').hidden = !openApp;
+    }
+
+    // Opens the app on Android (sutory://open, see AndroidManifest.xml).
+    // On other devices the user simply goes back to the app.
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    $('open').href = isAndroid
+      ? 'intent://open#Intent;scheme=sutory;package=com.example.sutory;end'
+      : 'sutory://open';
+
+    const expired = 'This link has expired or was already used. Open SUtory '
+      + 'and ask for a new one.';
+
+    const params = new URLSearchParams(location.search);
+    const mode = params.get('mode');
+    const code = params.get('oobCode');
+
+    async function verifyEmail() {
+      try {
+        await applyActionCode(auth, code);
+        show('ok', 'Email verified',
+          'Your SUtory account is ready. Go back to the app; it logs you in '
+          + 'by itself.', { openApp: true });
+      } catch (error) {
+        show('bad', 'Link not valid', expired, { openApp: true });
+      }
+    }
+
+    async function resetPassword() {
+      let email;
+      try {
+        email = await verifyPasswordResetCode(auth, code);
+      } catch (error) {
+        show('bad', 'Link not valid', expired, { openApp: true });
+        return;
+      }
+      show('key', 'Choose a new password',
+        'For ' + email + '. Use at least 6 characters.');
+      $('reset').hidden = false;
+      $('password').focus();
+      $('reset').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const password = $('password').value;
+        if (password.length < 6) {
+          $('formError').textContent = 'Use at least 6 characters.';
+          return;
+        }
+        if (password !== $('password2').value) {
+          $('formError').textContent = 'The two passwords are not the same.';
+          return;
+        }
+        $('formError').textContent = '';
+        $('save').disabled = true;
+        $('save').textContent = 'Saving...';
+        try {
+          await confirmPasswordReset(auth, code, password);
+          $('reset').hidden = true;
+          show('ok', 'Password changed',
+            'You can now log in to SUtory with your new password.',
+            { openApp: true });
+        } catch (error) {
+          $('save').disabled = false;
+          $('save').textContent = 'Save new password';
+          $('formError').textContent = error.code === 'auth/weak-password'
+            ? 'This password is too weak. Try a longer one.'
+            : 'The password could not be saved. Ask for a new link and try again.';
+        }
+      });
+    }
+
+    async function recoverEmail() {
+      try {
+        const info = await checkActionCode(auth, code);
+        await applyActionCode(auth, code);
+        show('ok', 'Email restored',
+          'Your account uses ' + info.data.email + ' again. If you did not '
+          + 'change it yourself, reset your password in the app.',
+          { openApp: true });
+      } catch (error) {
+        show('bad', 'Link not valid', expired, { openApp: true });
+      }
+    }
+
+    show('wait', 'One moment...', 'Checking your link.');
+    if (!code) {
+      show('ok', 'SUtory',
+        'The community app for Sabancı University students.',
+        { openApp: true });
+    } else if (mode === 'verifyEmail') {
+      verifyEmail();
+    } else if (mode === 'resetPassword') {
+      resetPassword();
+    } else if (mode === 'recoverEmail') {
+      recoverEmail();
+    } else {
+      show('bad', 'Link not valid', expired, { openApp: true });
+    }
+  </script>
+</body>
+</html>

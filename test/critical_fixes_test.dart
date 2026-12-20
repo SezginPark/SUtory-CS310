@@ -6,6 +6,7 @@ import 'package:sutory/models/app_user.dart';
 import 'package:sutory/models/comment.dart';
 import 'package:sutory/models/post.dart';
 import 'package:sutory/screens/user_profile_screen.dart';
+import 'package:sutory/screens/verify_email_screen.dart';
 import 'package:sutory/state/app_state.dart';
 
 import 'fakes/fake_auth.dart';
@@ -274,6 +275,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('@calc_dealer'), findsNothing);
       expect(find.textContaining('You have not blocked anyone'), findsOne);
+    });
+  });
+
+  group('email verification', () {
+    testWidgets('the app notices the verification by itself', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.text("Don't have an account? Sign up"));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(0), 'fresh_user');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'fresh.user@sabanciuniv.edu',
+      );
+      await tester.enterText(find.byType(TextFormField).at(2), '123456');
+      await tester.enterText(find.byType(TextFormField).at(3), '123456');
+      await tapVisible(tester, find.text('Sign Up'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifyEmailScreen), findsOneWidget);
+      expect(find.text('Waiting for verification...'), findsOneWidget);
+
+      // The user opens the link; a few seconds later the app moves on
+      // without a tap.
+      await tester.pump(VerifyEmailScreen.checkEvery);
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifyEmailScreen), findsNothing);
+      expect(find.text('Email verified. Welcome to SUtory!'), findsOneWidget);
     });
   });
 }
