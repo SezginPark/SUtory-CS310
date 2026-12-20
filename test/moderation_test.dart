@@ -30,6 +30,7 @@ void main() {
   );
 
   late FakePostService service;
+  late FakeUserService users;
   late AppState state;
 
   Future<void> settle() async {
@@ -61,10 +62,11 @@ void main() {
 
   setUp(() {
     service = FakePostService();
+    users = FakeUserService(<AppUser>[me, other]);
     state = AppState(
       now: now,
       postService: service,
-      userService: FakeUserService(<AppUser>[me, other]),
+      userService: users,
       loadUser: (String id) async => id == other.id ? other : null,
     );
   });
@@ -120,6 +122,53 @@ void main() {
       state.connectUser(other);
       await settle();
       expect(state.canSeePost(state.postById('fs_p1')!), isTrue);
+    });
+  });
+
+  group('Hide post', () {
+    test('hides a post only for the user, without a report', () async {
+      await service.savePost(postBy('fs_p1', other.id));
+      state.connectUser(me);
+      await settle();
+
+      state.setPostHidden('fs_p1', hidden: true);
+      await settle();
+
+      expect(state.canSeePost(state.postById('fs_p1')!), isFalse);
+      expect(users.hidden['uid_me'], <String>['fs_p1']);
+      expect(service.reports, isEmpty);
+      expect(service.posts['fs_p1']!.containsKey('reports'), isFalse);
+    });
+
+    test('Undo shows the post again', () async {
+      await service.savePost(postBy('fs_p1', other.id));
+      state.connectUser(me);
+      await settle();
+
+      state.setPostHidden('fs_p1', hidden: true);
+      state.setPostHidden('fs_p1', hidden: false);
+      await settle();
+
+      expect(state.canSeePost(state.postById('fs_p1')!), isTrue);
+      expect(users.hidden['uid_me'], isEmpty);
+    });
+
+    test('stays hidden after logging in again', () async {
+      await service.savePost(postBy('fs_p1', other.id));
+      users.hidden['uid_me'] = <String>['fs_p1'];
+      state.connectUser(me);
+      await settle();
+
+      expect(state.canSeePost(state.postById('fs_p1')!), isFalse);
+    });
+
+    test('own posts cannot be hidden', () async {
+      await service.savePost(postBy('fs_p1', me.id));
+      state.connectUser(me);
+      await settle();
+
+      state.setPostHidden('fs_p1', hidden: true);
+      expect(state.isPostHidden('fs_p1'), isFalse);
     });
   });
 
@@ -229,6 +278,15 @@ void main() {
       state.reportComment('fs_c1', reason: 'spam');
       await settle();
       expect(service.reports, isEmpty);
+    });
+  });
+
+  group('swearing is allowed', () {
+    test('in posts, polls and comments', () {
+      expect(Validators.postTitle('What the fuck is this exam'), isNull);
+      expect(Validators.postContent('Bu hoca amk, final çok zordu'), isNull);
+      expect(Validators.pollOption('siktir et', <String>['Yes']), isNull);
+      expect(Validators.comment('This is shit'), isNull);
     });
   });
 

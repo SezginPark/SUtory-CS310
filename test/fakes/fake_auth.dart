@@ -132,6 +132,14 @@ class FakeUserService implements UserService {
     _setInList(blocked.putIfAbsent(uid, () => <String>[]), otherId, value);
   }
 
+  /// `hiddenPostIds` of each user.
+  final Map<String, List<String>> hidden = <String, List<String>>{};
+
+  @override
+  Future<void> setPostHidden(String uid, String postId, bool value) async {
+    _setInList(hidden.putIfAbsent(uid, () => <String>[]), postId, value);
+  }
+
   @override
   Future<void> saveProfileDetails(
     String uid, {
@@ -149,6 +157,7 @@ class FakeUserService implements UserService {
       'goingEventIds': going[uid] ?? <String>[],
       'mutedNotifications': muted[uid] ?? <String>[],
       'blockedUserIds': blocked[uid] ?? <String>[],
+      'hiddenPostIds': hidden[uid] ?? <String>[],
     });
   }
 

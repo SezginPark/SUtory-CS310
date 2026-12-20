@@ -162,7 +162,7 @@ void main() {
       expect(messagesBadge('1'), findsNothing);
     });
 
-    testWidgets('inappropriate messages are not sent', (
+    testWidgets('swearing is allowed in messages', (
       WidgetTester tester,
     ) async {
       final LocalChatService chats = LocalChatService();
@@ -174,14 +174,13 @@ void main() {
 
       await tester.enterText(
         find.byKey(const ValueKey<String>('chat-input')),
-        'you are a bastard',
+        'amk, the exam was so hard',
       );
       await tester.tap(find.byTooltip('Send'));
       await tester.pumpAndSettle();
-      expect(chats.messagesIn(Conversation.idFor(me, dealer)), isEmpty);
       expect(
-        find.text('Please remove inappropriate words before posting.'),
-        findsOneWidget,
+        chats.messagesIn(Conversation.idFor(me, dealer)).single.text,
+        'amk, the exam was so hard',
       );
     });
   });

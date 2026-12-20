@@ -176,7 +176,7 @@ Future<void> showReportDialog(BuildContext context, String postId) async {
       SnackBar(
         content: Text(
           'Report submitted (${reason.label}). Thank you! '
-          'The moderators will look at it.',
+          'The post is hidden for you.',
         ),
       ),
     );

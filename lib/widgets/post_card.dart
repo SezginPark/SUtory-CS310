@@ -356,6 +356,11 @@ class PostCard extends StatelessWidget {
             destructive: true,
             onSelected: () => _delete(context),
           ),
+        _MenuAction(
+          label: 'Hide post',
+          icon: Icons.visibility_off_outlined,
+          onSelected: () => hidePost(context, state, post.id),
+        ),
         if (!post.reportedByMe)
           _MenuAction(
             label: 'Report',
@@ -556,4 +561,21 @@ class _SaveButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Hide post" in the "⋯" menu: the post is no longer shown to the user,
+/// without reporting it. The snack bar can undo it.
+void hidePost(BuildContext context, AppState state, String postId) {
+  state.setPostHidden(postId, hidden: true);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: const Text("Post hidden. You won't see it again."),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => state.setPostHidden(postId, hidden: false),
+        ),
+      ),
+    );
 }

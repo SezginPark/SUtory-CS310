@@ -1,5 +1,4 @@
 import '../models/account_type.dart';
-import 'content_filter.dart';
 
 /// Form validators. Each one returns an error message to show under the
 /// field, or null when the value is valid.
@@ -56,7 +55,7 @@ class Validators {
     if (text.isEmpty) return 'Title is required';
     if (text.length < 5) return 'Title must be at least 5 characters';
     if (text.length > 100) return 'Title must be at most 100 characters';
-    return cleanText(text);
+    return null;
   }
 
   /// One option of a poll. [otherOptions] are the texts of the other
@@ -69,7 +68,7 @@ class Validators {
       (String other) => other.trim().toLowerCase() == text.toLowerCase(),
     );
     if (isDuplicate) return 'Options must be different';
-    return cleanText(text);
+    return null;
   }
 
   static String? eventTitle(String? value) {
@@ -77,14 +76,14 @@ class Validators {
     if (text.isEmpty) return 'Title is required';
     if (text.length < 3) return 'Title must be at least 3 characters';
     if (text.length > 60) return 'Title must be at most 60 characters';
-    return cleanText(text);
+    return null;
   }
 
   static String? eventPlace(String? value) {
     final String text = value?.trim() ?? '';
     if (text.isEmpty) return 'Place is required';
     if (text.length > 40) return 'Place must be at most 40 characters';
-    return cleanText(text);
+    return null;
   }
 
   /// Date and time of a new event. [startsAt] is null until both are
@@ -111,7 +110,7 @@ class Validators {
       return 'Use letters, numbers, spaces, & and -';
     }
     if (isTaken?.call(text) ?? false) return 'This name is already taken';
-    return cleanText(text);
+    return null;
   }
 
   static String? communityDescription(String? value) {
@@ -119,7 +118,7 @@ class Validators {
     if (text.isEmpty) return 'Description is required';
     if (text.length < 10) return 'Description must be at least 10 characters';
     if (text.length > 120) return 'Description must be at most 120 characters';
-    return cleanText(text);
+    return null;
   }
 
   /// Longest post text. firestore.rules has the same limit.
@@ -135,23 +134,16 @@ class Validators {
     if (text.length > maxPostContent) {
       return 'Content must be at most $maxPostContent characters';
     }
-    return cleanText(text);
+    return null;
   }
 
-  /// A comment or reply: not too long and without inappropriate words.
+  /// A comment or reply: not too long. Swearing is allowed; posts and
+  /// comments that bother someone are reported, hidden or blocked.
   static String? comment(String? value) {
     final String text = value?.trim() ?? '';
     if (text.length > maxComment) {
       return 'A comment can be at most $maxComment characters';
     }
-    return cleanText(text);
-  }
-
-  /// Error for text with inappropriate words (see [ContentFilter]), or
-  /// null when the text is clean. Used for posts, polls and comments.
-  static String? cleanText(String? value) {
-    return ContentFilter.isInappropriate(value ?? '')
-        ? ContentFilter.message
-        : null;
+    return null;
   }
 }

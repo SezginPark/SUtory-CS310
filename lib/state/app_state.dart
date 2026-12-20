@@ -93,6 +93,9 @@ class AppState extends ChangeNotifier {
   /// Users the current user blocked (see [setBlocked]).
   Set<String> _blockedUserIds = <String>{};
 
+  /// Posts the current user hid (see [setPostHidden]).
+  Set<String> _hiddenPostIds = <String>{};
+
   /// Ids of the posts the current user saved, most recently saved first.
   List<String> _savedPostIds = <String>[];
 
@@ -195,6 +198,7 @@ class AppState extends ChangeNotifier {
     _savedPostIds = <String>[];
     _mutedNotificationTypes = <NotificationType>{};
     _blockedUserIds = <String>{};
+    _hiddenPostIds = <String>{};
     _events = <ClubEvent>[
       for (final ClubEvent event in _events) event.copyWith(isGoing: false),
     ];
@@ -225,6 +229,7 @@ class AppState extends ChangeNotifier {
           ...library.blockedUserIds,
         };
         _loadAuthors(library.blockedUserIds);
+        _hiddenPostIds = <String>{..._hiddenPostIds, ...library.hiddenPostIds};
         notifyListeners();
       } catch (error) {
         _onRemoteError(error);
@@ -513,6 +518,7 @@ class AppState extends ChangeNotifier {
   /// whose community no longer exists stays visible.
   bool canSeePost(Post post) {
     if (isBlocked(post.authorId)) return false;
+    if (isPostHidden(post.id)) return false;
     if (!isOwnPost(post) &&
         _hiddenByReports(
           reportedByMe: post.reportedByMe,
@@ -1198,6 +1204,30 @@ class AppState extends ChangeNotifier {
     if (_remoteCommentIds.contains(commentId)) {
       _save((PostService service) => service.clearCommentReports(commentId));
     }
+    notifyListeners();
+  }
+
+  /// Whether the current user hid the post with "Hide post".
+  bool isPostHidden(String postId) => _hiddenPostIds.contains(postId);
+
+  /// Hides another user's post for the current user, like "Not interested"
+  /// on Twitter, without reporting it. [hidden] false shows it again
+  /// (Undo). Nobody else is told.
+  void setPostHidden(String postId, {required bool hidden}) {
+    final Post? post = postById(postId);
+    if (post == null || isOwnPost(post) || isPostHidden(postId) == hidden) {
+      return;
+    }
+    _hiddenPostIds = hidden
+        ? <String>{..._hiddenPostIds, postId}
+        : <String>{
+            for (final String id in _hiddenPostIds)
+              if (id != postId) id,
+          };
+    _saveLibrary(
+      (UserService service, String uid) =>
+          service.setPostHidden(uid, postId, hidden),
+    );
     notifyListeners();
   }
 

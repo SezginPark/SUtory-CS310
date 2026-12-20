@@ -98,7 +98,7 @@ void main() {
       expect(avatarWithPhoto(fakePhoto), findsNothing);
     });
 
-    testWidgets('a bio with inappropriate words is not saved', (
+    testWidgets('swearing is allowed in the bio', (
       WidgetTester tester,
     ) async {
       await pumpApp(tester);
@@ -107,15 +107,12 @@ void main() {
 
       await tester.enterText(
         find.byKey(const ValueKey<String>('bio-field')),
-        'what a bastard',
+        'Sleep is for the weak, fuck it',
       );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(find.byType(EditProfileScreen), findsOneWidget);
-      expect(
-        find.text('Please remove inappropriate words before posting.'),
-        findsOneWidget,
-      );
+      expect(find.byType(EditProfileScreen), findsNothing);
+      expect(find.text('Sleep is for the weak, fuck it'), findsOneWidget);
     });
   });
 

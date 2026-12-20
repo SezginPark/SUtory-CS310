@@ -7,7 +7,6 @@ import '../state/app_state.dart';
 import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
-import '../utils/validators.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/user_avatar.dart';
 
@@ -67,7 +66,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (text.length > AppUser.maxBioLength) {
       return 'Bio can be at most ${AppUser.maxBioLength} characters';
     }
-    return Validators.cleanText(text);
+    return null;
   }
 
   Future<void> _save() async {

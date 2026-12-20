@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sutory/utils/content_filter.dart';
-import 'package:sutory/utils/validators.dart';
 
 void main() {
   group('content filter', () {
@@ -30,27 +29,6 @@ void main() {
       expect(ContentFilter.blockedWordIn('sh1t happens'), 'shit');
       expect(ContentFilter.blockedWordIn('şerefsiz'), 'serefsiz');
       expect(ContentFilter.blockedWordIn(r'b1tch'), 'bitch');
-    });
-  });
-
-  group('validators use the filter', () {
-    test('post title, content and poll options', () {
-      expect(Validators.postTitle('Clean title'), isNull);
-      expect(Validators.postTitle('This is shit'), ContentFilter.message);
-      expect(
-        Validators.postContent('What the fuck is this exam'),
-        ContentFilter.message,
-      );
-      expect(
-        Validators.pollOption('siktir', <String>['Yes']),
-        ContentFilter.message,
-      );
-    });
-
-    test('comments', () {
-      expect(Validators.cleanText('Great post, thanks!'), isNull);
-      expect(Validators.cleanText('amk'), ContentFilter.message);
-      expect(Validators.cleanText(null), isNull);
     });
   });
 }

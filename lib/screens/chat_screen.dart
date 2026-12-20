@@ -10,7 +10,6 @@ import '../state/app_state_scope.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
-import '../utils/validators.dart';
 import '../widgets/dialogs/block_user_dialog.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/user_avatar.dart';
@@ -71,11 +70,6 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final String text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
-    final String? error = Validators.cleanText(text);
-    if (error != null) {
-      setState(() => _error = error);
-      return;
-    }
     setState(() {
       _error = null;
       _sending = true;
