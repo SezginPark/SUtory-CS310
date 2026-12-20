@@ -117,3 +117,6 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+# Firestore rules test dependencies (npm install)
+firestore_rules_test/node_modules/
+firestore_rules_test/package-lock.json

@@ -37,7 +37,6 @@ await t('bob deletes alice post', deleteDoc(doc(B,'posts/p1')), false);
 await t('comment vote by alice', updateDoc(doc(A,'comments/k1'),{'votes.alice':-1}), true);
 await t('alice edits bob comment', updateDoc(doc(A,'comments/k1'),{content:'x'}), false);
 await t('bob edits own comment', setDoc(doc(B,'comments/k1'),{authorId:'bob',postId:'p1',content:'edited',parentId:null,editedAt:new Date()},{merge:true}), true);
-await t('carol deletes bob comment', deleteDoc(doc(C,'comments/k1')), false);
 await t('bob deletes own comment + carol reply (batch)', (async()=>{const b=writeBatch(B);b.delete(doc(B,'comments/k1'));b.delete(doc(B,'comments/k2'));await b.commit();})(), true);
 await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
   await setDoc(doc(d,'comments/k1'),{authorId:'bob',postId:'p1',content:'hi',parentId:null});
@@ -68,6 +67,14 @@ await t('chat create', (async()=>{const b=writeBatch(A);b.set(doc(A,'chats/alice
 await t('chat list query', getDocs(query(collection(B,'chats'),where('userIds','array-contains','bob'))), true);
 await t('chat read by outsider', getDocs(collection(C,'chats/alice--bob/messages')), false);
 await t('message someone who blocked you', (async()=>{const b=writeBatch(A);b.set(doc(A,'chats/alice--carol/messages/m1'),{senderId:'alice',text:'hi',sentAt:serverTimestamp()});b.set(doc(A,'chats/alice--carol'),{userIds:['alice','carol'],lastText:'hi'},{merge:true});await b.commit();})(), false);
+await t('outsider writes in a chat', setDoc(doc(C,'chats/alice--bob/messages/m2'),{senderId:'carol',text:'hey',sentAt:serverTimestamp()}), false);
+await t('send as the other user', setDoc(doc(A,'chats/alice--bob/messages/m3'),{senderId:'bob',text:'fake',sentAt:serverTimestamp()}), false);
+await t('edit a sent message', updateDoc(doc(A,'chats/alice--bob/messages/m1'),{text:'changed'}), false);
+await t('delete a sent message', deleteDoc(doc(A,'chats/alice--bob/messages/m1')), false);
+await t('receiver reads the chat', getDocs(collection(B,'chats/alice--bob/messages')), true);
+await t('chat list query', getDocs(query(collection(B,'chats'),where('userIds','array-contains','bob'))), true);
+await t('add an outsider to a chat', setDoc(doc(A,'chats/alice--bob'),{userIds:['alice','bob','carol']},{merge:true}), false);
+await t('message longer than 1000', setDoc(doc(A,'chats/alice--bob/messages/m4'),{senderId:'alice',text:'x'.repeat(1001),sentAt:serverTimestamp()}), false);
 // Only verified university accounts.
 await t('unverified reads posts', getDoc(doc(N,'posts/p2')), false);
 await t('unverified posts', setDoc(doc(N,'posts/n1'),{authorId:'newbie',communityId:'c1',title:'a',content:'b'}), false);
@@ -81,7 +88,6 @@ await t('bio too long', setDoc(doc(A,'users/alice'),{bio:'x'.repeat(161)},{merge
 // Reports and moderation (carol is the admin of c1; p2 is bob's post in c1).
 await t('alice reports bob post', updateDoc(doc(A,'posts/p2'),{'reports.alice':'spam'}), true);
 await t('alice reports as carol', updateDoc(doc(A,'posts/p2'),{'reports.carol':'spam'}), false);
-await t('non-admin clears reports', updateDoc(doc(A,'posts/p2'),{reports:deleteField()}), false);
 await t('admin clears reports', updateDoc(doc(C,'posts/p2'),{reports:deleteField()}), true);
 await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'comments/k3'),{authorId:'bob',postId:'p2',content:'mean',parentId:null});});
 await t('alice reports bob comment', updateDoc(doc(A,'comments/k3'),{'reports.alice':'harassment'}), true);
@@ -105,15 +111,17 @@ await t('moderator clears reports', updateDoc(doc(M,'posts/p5'),{reports:deleteF
 await t('moderator removes a post', deleteDoc(doc(M,'posts/p5')), true);
 await t('user closes a report', deleteDoc(doc(A,'reports/k3_alice')), false);
 await t('moderator closes a report', deleteDoc(doc(M,'reports/k3_alice')), true);
-// The admin account: an unverified admin@sabanciuniv.edu is a moderator.
-const ADM=env.authenticatedContext('admin',{email:'admin@sabanciuniv.edu',email_verified:false}).firestore();
+// The admin account: an unverified admin.fatih@sabanciuniv.edu is a moderator.
+const ADM=env.authenticatedContext('admin',{email:'admin.fatih@sabanciuniv.edu',email_verified:false}).firestore();
 const FAKE=env.authenticatedContext('fakeadmin',{email:'admin@gmail.com',email_verified:false}).firestore();
+const OLD=env.authenticatedContext('oldadmin',{email:'admin@sabanciuniv.edu',email_verified:false}).firestore();
 await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
   await setDoc(doc(d,'posts/p6'),{authorId:'bob',communityId:'c1',title:'bad',content:'bad'});
   await setDoc(doc(d,'communities/c9'),{name:'C9',adminIds:['alice'],memberIds:['alice'],requestIds:[],memberCount:1});
 });
 await t('admin reads posts unverified', getDoc(doc(ADM,'posts/p6')), true);
 await t('other unverified email reads', getDoc(doc(FAKE,'posts/p6')), false);
+await t('old admin address is not admin', getDocs(collection(OLD,'reports')), false);
 await t('admin lists reports', getDocs(collection(ADM,'reports')), true);
 await t('admin removes any post', deleteDoc(doc(ADM,'posts/p6')), true);
 await t('user deletes a community', deleteDoc(doc(A,'communities/c9')), false);

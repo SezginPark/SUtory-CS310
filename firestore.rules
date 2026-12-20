@@ -8,7 +8,7 @@ rules_version = '2';
 // a community). Community admins can also manage their community and
 // remove posts and comments in it. App moderators (config/moderators,
 // changed only in the Firebase console) read every report and can remove
-// any post or comment. The admin account (admin@sabanciuniv.edu, see
+// any post or comment. The admin account (admin.fatih@sabanciuniv.edu, see
 // AppAdmin in the app) is a moderator too and needs no email
 // verification. Moderators ban users (bans/{uid}) and delete
 // communities; a banned user can no longer read or write anything.
@@ -30,7 +30,7 @@ service cloud.firestore {
     // never verified; the account was made by the project owners.
     function isAppAdmin() {
       return signedIn()
-          && request.auth.token.get('email', '') == 'admin@sabanciuniv.edu';
+          && request.auth.token.get('email', '') == 'admin.fatih@sabanciuniv.edu';
     }
 
     // Not banned by a moderator (bans/{uid}).

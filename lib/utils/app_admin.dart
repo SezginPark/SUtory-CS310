@@ -5,7 +5,7 @@
 /// any post, comment or community and ban users. firestore.rules gives the
 /// same email the same rights.
 abstract final class AppAdmin {
-  static const String email = 'admin@sabanciuniv.edu';
+  static const String email = 'admin.fatih@sabanciuniv.edu';
 
   /// Whether [address] is the admin account's email.
   static bool isAdminEmail(String address) =>
