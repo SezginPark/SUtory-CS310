@@ -1,32 +1,19 @@
 import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 import 'app_state.dart';
 
-/// Makes the shared [AppState] available to every widget below it.
+/// Shortcuts for reading the shared [AppState].
 ///
-/// Widgets that call `AppStateScope.of(context)` are rebuilt automatically
-/// whenever the state calls `notifyListeners()`.
-class AppStateScope extends InheritedNotifier<AppState> {
-  const AppStateScope({
-    super.key,
-    required AppState super.notifier,
-    required super.child,
-  });
+/// The state is provided to the whole app with a
+/// `ChangeNotifierProvider<AppState>` in `app.dart`; these helpers only call
+/// Provider, so screens can keep writing `AppStateScope.of(context)`.
+abstract final class AppStateScope {
+  /// Reads the state and subscribes the calling widget to changes, like
+  /// `context.watch<AppState>()`.
+  static AppState of(BuildContext context) => context.watch<AppState>();
 
-  /// Reads the state and subscribes the calling widget to changes.
-  static AppState of(BuildContext context) {
-    final AppStateScope? scope =
-        context.dependOnInheritedWidgetOfExactType<AppStateScope>();
-    assert(scope != null, 'No AppStateScope found above this widget.');
-    return scope!.notifier!;
-  }
-
-  /// Reads the state without subscribing. Use this inside callbacks such as
-  /// `onPressed`, where the widget does not need to rebuild.
-  static AppState read(BuildContext context) {
-    final AppStateScope? scope =
-        context.getInheritedWidgetOfExactType<AppStateScope>();
-    assert(scope != null, 'No AppStateScope found above this widget.');
-    return scope!.notifier!;
-  }
+  /// Reads the state without subscribing, like `context.read<AppState>()`.
+  /// Use this inside callbacks such as `onPressed`.
+  static AppState read(BuildContext context) => context.read<AppState>();
 }
