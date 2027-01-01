@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -9,10 +11,12 @@ import 'services/community_service.dart';
 import 'services/image_service.dart';
 import 'services/post_service.dart';
 import 'services/push_service.dart';
+import 'services/search_history_service.dart';
 import 'services/user_service.dart';
 import 'state/app_state.dart';
 import 'state/auth_controller.dart';
 import 'state/initial_data.dart';
+import 'state/search_history.dart';
 import 'state/settings_controller.dart';
 import 'theme/app_theme.dart';
 import 'widgets/snowfall.dart';
@@ -30,6 +34,7 @@ class SutoryApp extends StatefulWidget {
     this.communityService,
     this.imageService,
     this.chatService,
+    this.searchHistoryService,
     this.initialData,
   });
 
@@ -57,6 +62,9 @@ class SutoryApp extends StatefulWidget {
   /// Private messages. The app uses Firestore; tests get chats kept in
   /// memory unless they pass one.
   final ChatService? chatService;
+
+  /// Where the recent searches are saved. The app uses Shared Preferences.
+  final SearchHistoryService? searchHistoryService;
 
   /// Data the app starts with. The app starts empty and loads everything
   /// from Firestore after login; tests pass made-up data here.
@@ -97,6 +105,9 @@ class _SutoryAppState extends State<SutoryApp> {
   late final ChatService _chatService =
       widget.chatService ??
       (_usesFirebase ? FirestoreChatService() : LocalChatService());
+  late final SearchHistory _searchHistory = SearchHistory(
+    service: widget.searchHistoryService ?? const PrefsSearchHistoryService(),
+  );
 
   /// Lets a tapped push notification open a screen from outside the
   /// widget tree.
@@ -129,6 +140,13 @@ class _SutoryAppState extends State<SutoryApp> {
       );
     }
     _lastAuthStatus = status;
+    // Each user sees only their own recent searches; logging out hides
+    // them.
+    if (status == AuthStatus.signedIn) {
+      unawaited(_searchHistory.loadFor(_auth.uid));
+    } else if (status != AuthStatus.loading) {
+      unawaited(_searchHistory.loadFor(null));
+    }
   }
 
   @override
@@ -137,6 +155,7 @@ class _SutoryAppState extends State<SutoryApp> {
     _appState.dispose();
     _auth.dispose();
     _settings.dispose();
+    _searchHistory.dispose();
     super.dispose();
   }
 
@@ -151,6 +170,7 @@ class _SutoryAppState extends State<SutoryApp> {
         // and the user's settings are shared with Provider too.
         ChangeNotifierProvider<AppState>.value(value: _appState),
         ChangeNotifierProvider<SettingsController>.value(value: _settings),
+        ChangeNotifierProvider<SearchHistory>.value(value: _searchHistory),
       ],
       // Only the theme mode rebuilds MaterialApp, not every state change.
       child: ListenableBuilder(
