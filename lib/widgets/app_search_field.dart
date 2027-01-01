@@ -11,6 +11,7 @@ class AppSearchField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.onChanged,
+    this.onSubmitted,
   });
 
   static const String hint = 'Search SUtory';
@@ -18,6 +19,9 @@ class AppSearchField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
+
+  /// Called with the text when the keyboard's search key is pressed.
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +38,10 @@ class AppSearchField extends StatelessWidget {
         focusNode: focusNode,
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
-        onSubmitted: (String value) => focusNode.unfocus(),
+        onSubmitted: (String value) {
+          focusNode.unfocus();
+          onSubmitted?.call(value);
+        },
         style: context.text.body,
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(

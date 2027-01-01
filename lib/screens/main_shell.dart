@@ -17,6 +17,7 @@ import '../widgets/christmas_decorations.dart';
 import '../widgets/create_sheet.dart';
 import '../widgets/dialogs/join_with_link_dialog.dart';
 import '../state/auth_controller.dart';
+import '../state/search_history.dart';
 import 'admin_screen.dart';
 import 'banned_screen.dart';
 import 'communities_screen.dart';
@@ -65,6 +66,16 @@ class _MainShellState extends State<MainShell> {
     _searchController.clear();
     _searchFocus.unfocus();
     setState(() => _isSearching = false);
+  }
+
+  /// A recent search was tapped: search for it again.
+  void _searchAgain(String query) {
+    _searchController.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    context.read<SearchHistory>().add(query);
+    setState(() {});
   }
 
   void _onTabTapped(int index) {
@@ -163,6 +174,8 @@ class _MainShellState extends State<MainShell> {
                     controller: _searchController,
                     focusNode: _searchFocus,
                     onChanged: (String value) => setState(() {}),
+                    onSubmitted: (String value) =>
+                        context.read<SearchHistory>().add(value),
                   ),
                 ),
               ],
@@ -209,7 +222,10 @@ class _MainShellState extends State<MainShell> {
                 const HomeFeedScreen(),
               const CommunitiesScreen(),
               const ProfileScreen(),
-              SearchScreen(query: _searchController.text),
+              SearchScreen(
+                query: _searchController.text,
+                onSearchAgain: _searchAgain,
+              ),
             ],
           ),
         ),
