@@ -594,6 +594,41 @@ void main() {
     expect(searchField, findsOneWidget);
   });
 
+  testWidgets('recent searches are listed and can be searched again', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await logIn(tester);
+
+    await tester.tap(searchField);
+    await tester.pumpAndSettle();
+    expect(find.text('Recent searches'), findsNothing);
+
+    // Pressing the keyboard's search key remembers the search.
+    await tester.enterText(find.byType(TextField), 'cs310');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    // With the box empty again, the search is listed.
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent searches'), findsOneWidget);
+    expect(find.text('cs310'), findsOneWidget);
+
+    // Tapping it searches again.
+    await tester.tap(find.text('cs310'));
+    await tester.pumpAndSettle();
+    expect(find.text('Best CS310 resources?'), findsOneWidget);
+    expect(find.text('Recent searches'), findsNothing);
+
+    // The x takes it off the list.
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from recent searches'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent searches'), findsNothing);
+  });
+
   testWidgets('Christmas mode can be turned on and off in settings', (
     WidgetTester tester,
   ) async {
